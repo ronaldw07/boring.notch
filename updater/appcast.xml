@@ -3,27 +3,29 @@
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.10.1</title>
-            <pubDate>Wed, 25 Nov 2026 17:46:16 -0800</pubDate>
+            <title>0.11.0</title>
+            <pubDate>Wed, 02 Dec 2026 15:19:50 -0800</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1482</sparkle:version>
-            <sparkle:shortVersionString>0.10.1</sparkle:shortVersionString>
+            <sparkle:version>1488</sparkle:version>
+            <sparkle:shortVersionString>0.11.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h3>Changed</h3>
+            <description><![CDATA[<h3>Added</h3>
 <ul>
-<li><strong>Defaults for new installs:</strong> the notch closes the moment the cursor leaves (Close delay 0), the camera mirror is on, and the battery indicator is off. Existing settings are kept.</li>
+<li><strong>Live Google Calendar.</strong> With Google connected in Settings, the Calendar tab reads your events straight from Google every few seconds while it&#x27;s open. Changes, new events and deletes made on your phone or the web show up right away instead of waiting on the Mac&#x27;s sync. Events Google has that the Mac hasn&#x27;t caught up on yet can be opened but not dragged.</li>
+<li><strong>Moves reach Google in about a second.</strong> Dragging an event sends the new time straight to Google too, ahead of the Mac&#x27;s own upload.</li>
+<li><strong>Google&#x27;s calendar colors.</strong> With Google connected, each calendar shows in the same color it has on Google.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Past hours aren&#x27;t dimmed</strong> on the day timeline any more.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li><strong>Copied passwords are no longer saved.</strong> Clipboard history skips anything a password manager or another app marks as private.</li>
-<li><strong>Chora&#x27;s own icon</strong> shows in Settings and the welcome screen instead of the old boring.notch one.</li>
-<li><strong>Spotify album art loads over https</strong>, and the plain-http exception is gone.</li>
-<li><strong>Safer shelf zips</strong> for files whose names start with a dash.</li>
-<li><strong>Stronger protection for Chora itself:</strong> the app is now built with macOS&#x27;s hardened runtime, so other programs can&#x27;t inject code into it and borrow its camera, calendar or audio access.</li>
+<li><strong>A warning when changes aren&#x27;t saving.</strong> If your Mac&#x27;s calendar account stops syncing (for example after Google signs the Mac out), a moved event used to snap back with no explanation. Chora now notices and says to re-add the account in Internet Accounts.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.10.1/Chora.dmg" length="10264463" type="application/octet-stream" sparkle:edSignature="YA0zQl03lhQO/LrgE1XisIGUjQCOu5LOO0d/u1sEq90CaDUxgNjVO3XKdTBcnUWCxvnUnojB77TGMexmDL1FCw=="/>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.0/Chora.dmg" length="10289153" type="application/octet-stream" sparkle:edSignature="tzO/x1UZ3KD3P/rCXUDDvoG9TW4t7Gn46Z1IAnHIGnu4/Tvbg1Hazzx86CMYGyiardSz3KTjDHOQaoqTcIsOBQ=="/>
         </item>
     </channel>
 </rss>
