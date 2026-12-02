@@ -52,7 +52,9 @@ action, without opening anything.
   Google Tasks show on every day, and you can edit them and give them a
   time. Events come from the Mac's
   own accounts (Google, iCloud, Outlook), so nobody signs in to see them,
-  and the Google extras are one Sign in with Google click.
+  and the Google extras are one Sign in with Google click: with it, changes
+  from your phone show within seconds, moves reach Google in about a second,
+  and each calendar keeps its Google color.
 - **Timers that keep up.** Run up to 5 countdowns at once, each in its
   own list with its time left, lengths down to the second, recent lengths
   one tap away, and undo after an accidental cancel. The stopwatch keeps
@@ -68,7 +70,7 @@ action, without opening anything.
 
 ## How it's built and shipped
 
-- **Small releases, often.** 29 versions since September 2026, each with a
+- **Small releases, often.** 30 versions since September 2026, each with a
   plain-language entry in the [changelog](./CHANGELOG.md) that doubles as the
   in-app update note and the website's "What's new".
 - **Updates install themselves.** Signed releases go out through an in-app
