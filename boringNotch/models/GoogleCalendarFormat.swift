@@ -199,3 +199,118 @@ enum GoogleCalendarFormat {
         return colors
     }
 }
+
+// MARK: - Events read straight from Google
+
+/// An event as Google has it right now, read directly so a change made on a
+/// phone shows before the Mac's own sync brings it in.
+struct GoogleEventSnapshot: Equatable {
+    let id: String
+    let uid: String
+    let title: String
+    let location: String?
+    let start: Date
+    let end: Date
+    /// For a moved occurrence of a repeating event: where it was before.
+    let originalStart: Date?
+    let isAllDay: Bool
+    let updated: Date?
+}
+
+extension GoogleCalendarFormat {
+    /// The fields a live read asks for.
+    static let snapshotFields = "items(id,iCalUID,status,summary,location,start,end,originalStartTime,updated,colorId),nextPageToken"
+
+    /// A time as Google writes it, with or without fractions of a second.
+    static func parseTimestamp(_ text: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: text) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: text)
+    }
+
+    /// Nil for cancelled occurrences and anything missing a time.
+    static func snapshot(of item: [String: Any], calendar: Calendar = .current) -> GoogleEventSnapshot? {
+        guard item["status"] as? String != "cancelled",
+              let id = item["id"] as? String,
+              let uid = item["iCalUID"] as? String,
+              let begins = Self.start(of: item, calendar: calendar),
+              let rawEnd = Self.start(of: ["start": item["end"] as Any], calendar: calendar) else { return nil }
+        let isAllDay = (item["start"] as? [String: Any])?["date"] != nil
+        let original = (item["originalStartTime"] as? [String: Any]).flatMap { Self.start(of: ["start": $0], calendar: calendar) }
+        let location = (item["location"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return GoogleEventSnapshot(
+            id: id, uid: uid, title: item["summary"] as? String ?? "",
+            location: location, start: begins,
+            // An all-day end is the next midnight on Google; the Mac's is the
+            // last second of the day.
+            end: isAllDay ? rawEnd.addingTimeInterval(-1) : rawEnd,
+            originalStart: original, isAllDay: isAllDay,
+            updated: (item["updated"] as? String).flatMap(parseTimestamp)
+        )
+    }
+
+    /// Prefix on events only Google has so far: shown, but not editable
+    /// until the Mac's calendar has its own copy.
+    static let googleOnlyPrefix = "google:"
+
+    /// The Mac's events, with Google's newer version of each where it has
+    /// one, events deleted on Google left out, and events only Google has
+    /// added. `remote` holds Google's events by the Mac calendar's id, only
+    /// for calendars that read without error. A Mac event Google doesn't
+    /// have is kept while it's new (`settle`): it may not have reached Google yet.
+    static func merged(_ events: [EventModel], with remote: [String: [GoogleEventSnapshot]],
+                       calendars: [String: CalendarModel], now: Date = Date(),
+                       settle: TimeInterval = 120) -> [EventModel] {
+        var used = Set<String>()
+        var result: [EventModel] = []
+        for event in events {
+            guard let items = remote[event.calendar.id], let uid = event.externalID else {
+                result.append(event)
+                continue
+            }
+            let sameUID = items.filter { $0.uid == uid && !used.contains($0.id) }
+            let match = sameUID.first { ($0.originalStart ?? $0.start) == event.start }
+                ?? sameUID.first { $0.start == event.start }
+                ?? (event.hasRecurrenceRules ? nil : sameUID.first)
+            guard let match else {
+                let isSettled = event.lastModified.map { now.timeIntervalSince($0) > settle } ?? false
+                if !isSettled { result.append(event) }
+                continue
+            }
+            used.insert(match.id)
+            result.append(newer(match, than: event))
+        }
+        for (calendarID, items) in remote {
+            guard let calendar = calendars[calendarID] else { continue }
+            for item in items where !used.contains(item.id) {
+                result.append(EventModel(
+                    id: googleOnlyPrefix + item.id, start: item.start, end: item.end,
+                    title: item.title, location: item.location, notes: nil, url: nil,
+                    isAllDay: item.isAllDay, type: .event(.accepted), calendar: calendar,
+                    participants: [], timeZone: nil, hasRecurrenceRules: false, priority: nil,
+                    externalID: item.uid
+                ))
+            }
+        }
+        return result.sorted { $0.start < $1.start }
+    }
+
+    /// Google's title, place and (for timed events) time, if Google's copy
+    /// changed after the Mac's.
+    private static func newer(_ item: GoogleEventSnapshot, than event: EventModel) -> EventModel {
+        guard let updated = item.updated, let modified = event.lastModified, updated > modified else { return event }
+        let keepsTime = event.isAllDay || item.isAllDay
+        return EventModel(
+            id: event.id,
+            start: keepsTime ? event.start : item.start,
+            end: keepsTime ? event.end : item.end,
+            title: item.title, location: item.location, notes: event.notes, url: event.url,
+            isAllDay: event.isAllDay, type: event.type, calendar: event.calendar,
+            participants: event.participants, timeZone: event.timeZone,
+            hasRecurrenceRules: event.hasRecurrenceRules, priority: event.priority,
+            externalID: event.externalID, lastModified: event.lastModified
+        )
+    }
+}

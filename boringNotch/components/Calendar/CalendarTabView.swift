@@ -373,6 +373,7 @@ struct CalendarTabView: View {
         .onAppear {
             restoreSize()
             calendarManager.beginLiveRefresh()
+            googleCalendar.startLiveReads()
             show(Calendar.current.startOfDay(for: .now))
             weather.refreshIfStale()
             Task { await calendarManager.requestAccessForTab() }
@@ -389,6 +390,7 @@ struct CalendarTabView: View {
             // Leaving the tab ends the undo window: waiting deletes happen now.
             calendarManager.closeUndoWindow()
             calendarManager.endLiveRefresh()
+            googleCalendar.stopLiveReads()
             vm.isHoveringCalendar = false
             isExpanded = false
             verticalExtra = 0
@@ -498,12 +500,23 @@ struct CalendarTabView: View {
     }
 
     /// The shown events, in the colors set on Google where there are any.
+    /// The shown events, with Google's newer copies where Google is
+    /// connected, in Google's calendar colors and any color set on an event.
     private var events: [EventModel] {
         let colors = googleCalendar.colors
-        return EventListView.filteredEvents(events: calendarManager.events).map { event in
-            guard let uid = event.externalID,
-                  let color = colors[GoogleCalendarFormat.key(uid: uid, start: event.start)] else { return event }
-            return event.recolored(color.color)
+        let calendarColors = googleCalendar.calendarColors
+        let fromMac = EventListView.filteredEvents(events: calendarManager.events)
+        let calendars = Dictionary(calendarManager.shownCalendars.map { ($0.id, $0) }) { first, _ in first }
+        let shown = googleCalendar.remoteEvents.isEmpty
+            ? fromMac
+            : GoogleCalendarFormat.merged(fromMac, with: googleCalendar.remoteEvents, calendars: calendars)
+        return shown.map { event in
+            if let uid = event.externalID,
+               let color = colors[GoogleCalendarFormat.key(uid: uid, start: event.start)] {
+                return event.recolored(color.color)
+            }
+            if let color = calendarColors[event.calendar.id] { return event.recolored(color) }
+            return event
         }
     }
 
@@ -1777,8 +1790,10 @@ struct CalendarTabView: View {
             current.moved = true
             activeDrag = current
         }
-        // Reminders and the like can be clicked but not rescheduled here.
-        guard current.item.event.type.isEvent else { return }
+        // Reminders and the like can be clicked but not rescheduled here, nor
+        // events only Google has so far.
+        guard current.item.event.type.isEvent,
+              !current.item.event.id.hasPrefix(GoogleCalendarFormat.googleOnlyPrefix) else { return }
 
         let span = DayTimelineLayout.adjusted(
             start: current.item.start,
@@ -1831,8 +1846,12 @@ struct CalendarTabView: View {
         Task {
             // Held until the calendar has reloaded, so the block doesn't
             // jump back to its old spot for a moment first.
-            _ = await calendarManager.moveEvent(move.event, to: move.start, end: move.end, scope: scope)
+            let moved = await calendarManager.moveEvent(move.event, to: move.start, end: move.end, scope: scope)
             preview = nil
+            // Straight to Google too, ahead of the Mac's own upload.
+            if moved && scope == .thisEvent {
+                await googleCalendar.pushMove(of: move.event, to: move.start, end: move.end)
+            }
         }
     }
 

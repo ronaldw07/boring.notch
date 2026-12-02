@@ -26,6 +26,8 @@ struct EventModel: Equatable, Identifiable {
     let priority: Priority?
     /// The iCalendar UID, shared with the event's copy on Google.
     var externalID: String? = nil
+    /// When the Mac's copy last changed, to tell whether Google's is newer.
+    var lastModified: Date? = nil
 }
 
 extension EventModel {
@@ -38,7 +40,8 @@ extension EventModel {
         return EventModel(
             id: id, start: start, end: end, title: title, location: location, notes: notes, url: url,
             isAllDay: isAllDay, type: type, calendar: recoloredCalendar, participants: participants,
-            timeZone: timeZone, hasRecurrenceRules: hasRecurrenceRules, priority: priority, externalID: externalID
+            timeZone: timeZone, hasRecurrenceRules: hasRecurrenceRules, priority: priority, externalID: externalID,
+            lastModified: lastModified
         )
     }
 }

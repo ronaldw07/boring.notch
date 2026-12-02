@@ -338,7 +338,8 @@ extension EventModel {
             timeZone: calendar.isSubscribed || calendar.isDelegate ? nil : event.timeZone,
             hasRecurrenceRules: event.hasRecurrenceRules || event.isDetached,
             priority: nil,
-            externalID: event.calendarItemExternalIdentifier
+            externalID: event.calendarItemExternalIdentifier,
+            lastModified: event.lastModifiedDate
         )
     }
     
