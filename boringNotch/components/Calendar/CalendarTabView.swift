@@ -1438,11 +1438,6 @@ struct CalendarTabView: View {
             }
 
             if showsNow {
-                // Time already gone, dimmed.
-                Rectangle()
-                    .fill(.black.opacity(0.4))
-                    .frame(width: x(for: nowSeconds), height: lanesHeight)
-                    .offset(y: Self.hourRowHeight)
                 Rectangle()
                     .fill(.red)
                     .frame(width: 1.5, height: lanesHeight + 4)
@@ -1617,11 +1612,6 @@ struct CalendarTabView: View {
             }
 
             if showsNow {
-                // Time already gone, dimmed.
-                Rectangle()
-                    .fill(.black.opacity(0.4))
-                    .frame(width: dayWidth, height: position(for: nowSeconds))
-                    .offset(x: nowX)
                 Rectangle()
                     .fill(.red)
                     .frame(width: dayWidth + 4, height: 1.5)
