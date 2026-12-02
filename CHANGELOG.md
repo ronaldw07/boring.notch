@@ -11,6 +11,22 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.0 — 2026-12-02
+
+### Added
+
+- **Live Google Calendar.** With Google connected in Settings, the Calendar tab reads your events straight from Google every few seconds while it's open. Changes, new events and deletes made on your phone or the web show up right away instead of waiting on the Mac's sync. Events Google has that the Mac hasn't caught up on yet can be opened but not dragged.
+- **Moves reach Google in about a second.** Dragging an event sends the new time straight to Google too, ahead of the Mac's own upload.
+- **Google's calendar colors.** With Google connected, each calendar shows in the same color it has on Google.
+
+### Changed
+
+- **Past hours aren't dimmed** on the day timeline any more.
+
+### Fixed
+
+- **A warning when changes aren't saving.** If your Mac's calendar account stops syncing (for example after Google signs the Mac out), a moved event used to snap back with no explanation. Chora now notices and says to re-add the account in Internet Accounts.
+
 ## 0.10.1 — 2026-11-25
 
 ### Changed
