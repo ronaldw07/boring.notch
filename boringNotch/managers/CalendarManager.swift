@@ -73,6 +73,26 @@ class CalendarManager: ObservableObject {
     private var problemReset: Task<Void, Never>?
     private var terminateObserver: NSObjectProtocol?
     private static let problemDisplay: Duration = .seconds(3)
+    private static let syncWarningDisplay: Duration = .seconds(10)
+    /// How long after a move Chora keeps checking that it stuck.
+    private static let revertWatchWindow: TimeInterval = 90
+    /// Moves just made, watched for the calendar's own sync putting them back.
+    private var watchedMoves: [WatchedMove] = []
+    static let syncRevertMessage = "Not saving: re-add account in Internet Accounts"
+
+    struct WatchedMove: Equatable {
+        let id: String
+        let oldStart: Date
+        let newStart: Date
+        let expires: Date
+    }
+
+    /// True when the event is back at its old time and gone from the new one:
+    /// the account's sync threw the move away.
+    static func wasReverted(_ move: WatchedMove, in events: [EventModel]) -> Bool {
+        let times = events.filter { $0.id == move.id }.map(\.start)
+        return times.contains(move.oldStart) && !times.contains(move.newStart)
+    }
 
     private init() {
         self.currentWeekStartDate = CalendarManager.startOfDay(Date())
@@ -367,6 +387,11 @@ class CalendarManager: ObservableObject {
             let change = Change.changed(changed, previous: previous, scope: scope)
             // Undone second-first: the Mac's calendar goes back before Google is asked.
             remember(alsoUndo.map { .both(.google(undo: $0, finish: nil), change) } ?? change, message: message)
+            if edit.start != previous.start {
+                watchedMoves.removeAll { $0.id == changed.id }
+                watchedMoves.append(WatchedMove(id: changed.id, oldStart: previous.start, newStart: edit.start,
+                                                expires: Date().addingTimeInterval(Self.revertWatchWindow)))
+            }
         }
         await updateEvents()
         return changed != nil
@@ -410,6 +435,7 @@ class CalendarManager: ObservableObject {
     func undoLastChange() async {
         guard let change = undoStack.popLast()?.change else { return }
         undoMessage = undoStack.last?.message
+        watchedMoves.removeAll()
         await undo(change)
         await updateEvents()
     }
@@ -495,11 +521,11 @@ class CalendarManager: ObservableObject {
     }
 
     /// Says briefly that something didn't go through.
-    func showProblem(_ message: String) {
+    func showProblem(_ message: String, for duration: Duration = problemDisplay) {
         problem = message
         problemReset?.cancel()
         problemReset = Task { [weak self] in
-            try? await Task.sleep(for: Self.problemDisplay)
+            try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }
             self?.problem = nil
         }
@@ -565,6 +591,15 @@ class CalendarManager: ObservableObject {
         if shown != events {
             events = shown
         }
+        checkWatchedMoves(against: eventsResult)
+    }
+
+    private func checkWatchedMoves(against fetched: [EventModel]) {
+        let now = Date()
+        watchedMoves.removeAll { $0.expires <= now }
+        guard let reverted = watchedMoves.first(where: { Self.wasReverted($0, in: fetched) }) else { return }
+        watchedMoves.removeAll { $0 == reverted }
+        showProblem(Self.syncRevertMessage, for: Self.syncWarningDisplay)
     }
     
     func setReminderCompleted(reminderID: String, completed: Bool) async {

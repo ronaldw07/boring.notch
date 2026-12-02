@@ -686,6 +686,7 @@ struct CalendarTabView: View {
                 Text(problem)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.orange)
+                    .lineLimit(1)
             }
             if hiddenCount > 0 {
                 Text("\(hiddenCount) more")
