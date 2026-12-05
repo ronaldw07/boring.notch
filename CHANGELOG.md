@@ -11,6 +11,19 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.1 — 2026-12-04
+
+### Changed
+
+- **Dragged events stay where you drop them.** The block moves to its new time the instant you let go and stays there while the move saves, instead of jumping back for a moment.
+
+### Fixed
+
+- **Moves save to Google reliably.** Chora finds the right event on Google even when your Mac's copy is behind, and when Google says requests are coming too fast it waits and tries again instead of dropping the move. If Google still won't take it, the header says so.
+- **Undo puts Google back too**, so an undone move can't come back with the next sync.
+- **No more doubled events.** Moving part of a repeating event no longer shows it twice while the change uploads, and an event whose copies on the Mac and Google don't share an id is matched up by title and time.
+- **The "Not saving" warning only shows when a move really was undone by your Mac's sync**, and clicking it explains what to do.
+
 ## 0.11.0 — 2026-12-02
 
 ### Added
