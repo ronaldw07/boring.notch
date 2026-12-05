@@ -44,6 +44,16 @@ extension EventModel {
             lastModified: lastModified
         )
     }
+
+    /// The same event at another time.
+    func moved(to start: Date, end: Date) -> EventModel {
+        EventModel(
+            id: id, start: start, end: end, title: title, location: location, notes: notes, url: url,
+            isAllDay: isAllDay, type: type, calendar: calendar, participants: participants,
+            timeZone: timeZone, hasRecurrenceRules: hasRecurrenceRules, priority: priority, externalID: externalID,
+            lastModified: lastModified
+        )
+    }
 }
 
 enum AttendanceStatus: Comparable {

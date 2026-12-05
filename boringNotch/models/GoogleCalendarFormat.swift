@@ -318,6 +318,19 @@ extension GoogleCalendarFormat {
             && item.isAllDay == event.isAllDay
     }
 
+    /// Google's copy of an event whose id it doesn't share yet (a series the
+    /// Mac has just split), by title and times. Never one another Mac event
+    /// still stands for, so a fresh duplicate can't pair with its original.
+    static func pairedItem(for event: EventModel, in items: [GoogleEventSnapshot],
+                           macEvents: [EventModel]) -> GoogleEventSnapshot? {
+        items.first { item in
+            isSameEvent(item, event) && !macEvents.contains { mac in
+                mac.externalID == item.uid && mac.externalID != event.externalID
+                    && (!mac.hasRecurrenceRules || mac.start == (item.originalStart ?? item.start))
+            }
+        }
+    }
+
     /// Google's title, place and (for timed events) time, if Google's copy
     /// changed after the Mac's.
     private static func newer(_ item: GoogleEventSnapshot, than event: EventModel) -> EventModel {
@@ -333,5 +346,44 @@ extension GoogleCalendarFormat {
             hasRecurrenceRules: event.hasRecurrenceRules, priority: event.priority,
             externalID: event.externalID, lastModified: event.lastModified
         )
+    }
+}
+
+// MARK: - Moves shown before they're saved
+
+/// A block just dropped. It's shown at its new time at once, whatever the
+/// Mac's and Google's copies still say, until both have caught up or the
+/// move fails.
+struct HeldMove: Equatable {
+    let token = UUID()
+    let id: String
+    /// The iCalendar UID, to hide Google's copy still at the old time.
+    let uid: String?
+    let from: Date
+    let start: Date
+    let end: Date
+    let isRepeating: Bool
+
+    /// A one-off event by its id; an occurrence of a repeating one by its
+    /// id and either time, since the series shares the id.
+    func covers(_ event: EventModel) -> Bool {
+        event.id == id && (!isRepeating || event.start == from || event.start == start)
+    }
+}
+
+extension GoogleCalendarFormat {
+    /// The shown events with each held move at its new time, and without
+    /// Google's copy still at the old time (shown as an event only Google has).
+    static func holding(_ moves: [HeldMove], in events: [EventModel]) -> [EventModel] {
+        guard !moves.isEmpty else { return events }
+        return events.compactMap { event -> EventModel? in
+            if event.id.hasPrefix(googleOnlyPrefix),
+               moves.contains(where: { $0.uid != nil && $0.uid == event.externalID && $0.from == event.start }) {
+                return nil
+            }
+            guard let move = moves.last(where: { $0.covers(event) }) else { return event }
+            return event.moved(to: move.start, end: move.end)
+        }
+        .sorted { $0.start < $1.start }
     }
 }

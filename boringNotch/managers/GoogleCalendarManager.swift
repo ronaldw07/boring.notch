@@ -10,6 +10,7 @@
 
 import AppKit
 import Foundation
+import os
 
 @MainActor
 final class GoogleCalendarManager: ObservableObject {
@@ -46,7 +47,25 @@ final class GoogleCalendarManager: ObservableObject {
 
     private init() {}
 
+    private static let log = Logger(subsystem: "com.chora.app", category: "GoogleCalendar")
+
     var isAvailable: Bool { google.isSignedIn && google.hasCalendarAccess }
+
+    /// Like `isAvailable`, but fetches a sign-in token first if there isn't
+    /// one yet: calendar access is only known once Google has sent one.
+    private func ensureAvailable() async -> Bool {
+        guard google.isSignedIn else { return false }
+        if !google.hasCalendarAccess {
+            do {
+                _ = try await google.validAccessToken()
+            } catch {
+                Self.log.notice("couldn't get a sign-in token: \(String(describing: error), privacy: .public)")
+                return false
+            }
+        }
+        if !google.hasCalendarAccess { Self.log.notice("signed in without calendar access") }
+        return google.hasCalendarAccess
+    }
 
     // MARK: - Calendars
 
@@ -74,20 +93,24 @@ final class GoogleCalendarManager: ObservableObject {
     /// The occurrence on Google and the calendar it's in.
     private func find(_ event: EventModel) async throws -> (calendarID: String, item: [String: Any])? {
         guard let uid = event.externalID else { return nil }
-        return try await find(uid: uid, start: event.start, in: event.calendar)
+        // A one-off event is found by its id alone: the Mac's copy and
+        // Google's can disagree on the time while the Mac's sync is behind.
+        return try await find(uid: uid, start: event.start, in: event.calendar, anyTime: !event.hasRecurrenceRules)
     }
 
-    private func find(uid: String, start: Date, in model: CalendarModel) async throws -> (calendarID: String, item: [String: Any])? {
+    private func find(uid: String, start: Date, in model: CalendarModel,
+                      anyTime: Bool = false) async throws -> (calendarID: String, item: [String: Any])? {
         guard let calendarID = await googleCalendarID(for: model) else { return nil }
         var query = URLComponents()
         query.queryItems = [
             .init(name: "iCalUID", value: uid),
             .init(name: "singleEvents", value: "true"),
+        ] + (anyTime ? [] : [
             .init(name: "timeMin", value: GoogleCalendarFormat.timestamp(start.addingTimeInterval(-60))),
             .init(name: "timeMax", value: GoogleCalendarFormat.timestamp(start.addingTimeInterval(60))),
-        ]
+        ])
         let reply = try await request("GET", "/calendars/\(Self.escaped(calendarID))/events?\(query.percentEncodedQuery ?? "")")
-        let items = reply["items"] as? [[String: Any]] ?? []
+        let items = (reply["items"] as? [[String: Any]] ?? []).filter { $0["status"] as? String != "cancelled" }
         let match = items.first { GoogleCalendarFormat.start(of: $0) == start } ?? items.first
         return match.map { (calendarID, $0) }
     }
@@ -126,28 +149,100 @@ final class GoogleCalendarManager: ObservableObject {
             return true
         } catch {
             answers[key] = previous
-            NSLog("GoogleCalendar: couldn't RSVP: \(error)")
+            Self.log.notice("couldn't RSVP: \(String(describing: error), privacy: .public)")
             return false
         }
     }
 
+    enum MoveResult: Equatable {
+        /// Google has the new time.
+        case saved
+        /// Not a Google event (or Google isn't connected): the Mac's own sync handles it.
+        case skipped
+        /// Google turned it down or kept another time.
+        case failed
+    }
+
     /// Sends a move straight to Google, so it shows there in about a second
     /// instead of waiting on the Mac's own upload. One timed occurrence;
-    /// the Mac's upload that follows carries the same times.
-    func pushMove(of event: EventModel, to start: Date, end: Date) async {
-        guard isAvailable, !event.isAllDay else { return }
+    /// the Mac's upload that follows carries the same times. When Google
+    /// says requests came too fast, waits and tries again, as Google asks,
+    /// unless `isWanted` says the move was undone meanwhile. `macEvents` are
+    /// the Mac's events, so a copy isn't mistaken for its original.
+    func pushMove(of event: EventModel, to start: Date, end: Date, among macEvents: [EventModel],
+                  while isWanted: () -> Bool = { true }) async -> MoveResult {
+        guard !event.isAllDay else { return .skipped }
+        Self.log.notice("sending move")
+        guard await ensureAvailable() else {
+            Self.log.notice("move not sent, Google not connected for calendars")
+            return .skipped
+        }
+        for attempt in 0...Self.moveRetries {
+            guard isWanted() else {
+                Self.log.notice("move not sent, undone")
+                return .skipped
+            }
+            do {
+                return try await sendMove(of: event, to: start, end: end, among: macEvents)
+            } catch is RateLimited where attempt < Self.moveRetries {
+                let wait = Self.backoff(attempt: attempt)
+                Self.log.notice("move rate limited, trying again in \(wait, privacy: .public)s")
+                try? await Task.sleep(for: .seconds(wait))
+            } catch {
+                Self.log.notice("couldn't send move: \(String(describing: error), privacy: .public)")
+                return .failed
+            }
+        }
+        return .failed
+    }
+
+    /// Tries after a rate limit: about 1, 2, 4 and 8 seconds apart.
+    private static let moveRetries = 4
+
+    /// Google's truncated exponential backoff: 2^attempt seconds plus up to
+    /// a second at random, so retries from several places don't line up.
+    private static func backoff(attempt: Int) -> Double {
+        min(pow(2, Double(attempt)) + Double.random(in: 0..<1), 32)
+    }
+
+    private func sendMove(of event: EventModel, to start: Date, end: Date,
+                          among macEvents: [EventModel]) async throws -> MoveResult {
         func time(_ date: Date) -> [String: Any] {
             var value: [String: Any] = ["dateTime": GoogleCalendarFormat.timestamp(date)]
             if let zone = event.timeZone { value["timeZone"] = zone.identifier }
             return value
         }
-        do {
-            guard let (calendarID, item) = try await find(event), let id = item["id"] as? String else { return }
-            _ = try await request("PATCH", "/calendars/\(Self.escaped(calendarID))/events/\(Self.escaped(id))",
-                                  body: ["start": time(start), "end": time(end)])
-        } catch {
-            NSLog("GoogleCalendar: couldn't send move: \(error)")
+        let target: (calendarID: String, id: String)
+        if let (calendarID, item) = try await find(event), let id = item["id"] as? String {
+            target = (calendarID, id)
+        } else if let paired = await pairedCopy(of: event, among: macEvents) {
+            target = paired
+        } else {
+            Self.log.notice("move not sent, event not found on Google (has id: \(event.externalID != nil, privacy: .public))")
+            return .skipped
         }
+        let (calendarID, id) = target
+        let reply = try await request("PATCH", "/calendars/\(Self.escaped(calendarID))/events/\(Self.escaped(id))",
+                                      body: ["start": time(start), "end": time(end)])
+        let landed = GoogleCalendarFormat.start(of: reply)
+        Self.log.notice("""
+            move sent to \(calendarID, privacy: .private) event \(id, privacy: .private): \
+            asked \(GoogleCalendarFormat.timestamp(start), privacy: .public), \
+            Google has \(landed.map(GoogleCalendarFormat.timestamp) ?? "none", privacy: .public)
+            """)
+        guard let landed, abs(landed.timeIntervalSince(start)) < 1 else { return .failed }
+        return .saved
+    }
+
+    /// Google's copy of an event whose id it doesn't share yet (a series the
+    /// Mac has just split), found by title and times in the live read.
+    private func pairedCopy(of event: EventModel, among macEvents: [EventModel]) async -> (calendarID: String, id: String)? {
+        guard let calendarID = await googleCalendarID(for: event.calendar),
+              let item = GoogleCalendarFormat.pairedItem(for: event, in: remoteEvents[event.calendar.id] ?? [],
+                                                         macEvents: macEvents)
+        else { return nil }
+        Self.log.notice("found the event on Google by title and time")
+        return (calendarID, item.id)
     }
 
     /// Sets this occurrence's color; nil goes back to the calendar's.
@@ -177,7 +272,7 @@ final class GoogleCalendarManager: ObservableObject {
             return true
         } catch {
             colors[key] = previous
-            NSLog("GoogleCalendar: couldn't set color: \(error)")
+            Self.log.notice("couldn't set color: \(String(describing: error), privacy: .public)")
             return false
         }
     }
@@ -193,7 +288,7 @@ final class GoogleCalendarManager: ObservableObject {
             colors.merge(GoogleCalendarFormat.colors(in: [item])) { $1 }
             return item["id"] as? String
         } catch {
-            NSLog("GoogleCalendar: couldn't create event: \(error)")
+            Self.log.notice("couldn't create event: \(String(describing: error), privacy: .public)")
             return nil
         }
     }
@@ -204,7 +299,7 @@ final class GoogleCalendarManager: ObservableObject {
             _ = try await request("DELETE", "/calendars/\(Self.escaped(calendarID))/events/\(Self.escaped(eventID))?sendUpdates=all")
             return true
         } catch {
-            NSLog("GoogleCalendar: couldn't delete event: \(error)")
+            Self.log.notice("couldn't delete event: \(String(describing: error), privacy: .public)")
             return false
         }
     }
@@ -214,7 +309,7 @@ final class GoogleCalendarManager: ObservableObject {
     /// elsewhere show before the Mac's own sync brings them in.
     func loadColors(from start: Date, to end: Date, calendars models: [CalendarModel]) async {
         liveRange = (start, end, models)
-        guard isAvailable else {
+        guard await ensureAvailable() else {
             if !colors.isEmpty { colors = [:] }
             if !calendarColors.isEmpty { calendarColors = [:] }
             if !remoteEvents.isEmpty { remoteEvents = [:] }
@@ -234,7 +329,7 @@ final class GoogleCalendarManager: ObservableObject {
                 found.merge(GoogleCalendarFormat.colors(in: items)) { $1 }
                 foundEvents[model.id] = items.compactMap { GoogleCalendarFormat.snapshot(of: $0) }
             } catch {
-                NSLog("GoogleCalendar: couldn't load events: \(error)")
+                Self.log.notice("couldn't load events: \(String(describing: error), privacy: .public)")
             }
         }
         if found != colors { colors = found }
@@ -297,12 +392,21 @@ final class GoogleCalendarManager: ObservableObject {
         }
         let (data, response) = try await URLSession.shared.data(for: request)
         let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-        guard let status = (response as? HTTPURLResponse)?.statusCode, (200 ..< 300).contains(status) else {
-            let message = ((json["error"] as? [String: Any])?["message"] as? String) ?? "Google Calendar request failed."
-            throw GoogleTasksError.server(message)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200 ..< 300).contains(status) else {
+            let error = json["error"] as? [String: Any]
+            let reason = (error?["errors"] as? [[String: Any]])?.first?["reason"] as? String
+            // Google sends these as 403 or 429.
+            if status == 429 || reason == "rateLimitExceeded" || reason == "userRateLimitExceeded" {
+                throw RateLimited()
+            }
+            throw GoogleTasksError.server(error?["message"] as? String ?? "Google Calendar request failed.")
         }
         return json
     }
+
+    /// Google's answer to requests coming too fast; fine to try again shortly.
+    private struct RateLimited: Error {}
 }
 
 extension NSColor {

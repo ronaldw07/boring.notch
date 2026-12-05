@@ -230,6 +230,10 @@ struct CalendarTabView: View {
     /// A repeating event that's been dragged, waiting on which occurrences
     /// to move; its block stays where it was dropped meanwhile.
     @State private var pendingMove: PendingMove?
+    /// Blocks just dropped, shown at their new time while the saves finish.
+    @State private var heldMoves: [HeldMove] = []
+    /// The full text of a header warning, after it's clicked.
+    @State private var problemDetail: String?
 
     /// A press on a block, from mouse-down until release.
     private struct ActiveDrag {
@@ -360,6 +364,7 @@ struct CalendarTabView: View {
         .overlay { quickAddOverlay }
         .overlay { newEventOverlay }
         .overlay { moveScopeOverlay }
+        .overlay(alignment: .top) { problemDetailCard }
         .overlay { weatherOverlay }
         .overlay { searchOverlay }
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.18), value: isSearching)
@@ -510,7 +515,7 @@ struct CalendarTabView: View {
         let shown = googleCalendar.remoteEvents.isEmpty
             ? fromMac
             : GoogleCalendarFormat.merged(fromMac, with: googleCalendar.remoteEvents, calendars: calendars)
-        return shown.map { event in
+        let colored = shown.map { event in
             if let uid = event.externalID,
                let color = colors[GoogleCalendarFormat.key(uid: uid, start: event.start)] {
                 return event.recolored(color.color)
@@ -518,6 +523,8 @@ struct CalendarTabView: View {
             if let color = calendarColors[event.calendar.id] { return event.recolored(color) }
             return event
         }
+        // After coloring: Google's colors are keyed by the time it still has.
+        return GoogleCalendarFormat.holding(heldMoves, in: colored)
     }
 
     /// Fetches the Google event colors for the days now showing. In the
@@ -696,10 +703,16 @@ struct CalendarTabView: View {
             Spacer(minLength: 0)
 
             if let problem = calendarManager.problem {
-                Text(problem)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.orange)
-                    .lineLimit(1)
+                Button {
+                    problemDetail = problemDetail == nil ? CalendarManager.detail(for: problem) : nil
+                } label: {
+                    Text(problem)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .help(CalendarManager.detail(for: problem))
             }
             if hiddenCount > 0 {
                 Text("\(hiddenCount) more")
@@ -829,7 +842,7 @@ struct CalendarTabView: View {
     private func handleShortcut(_ key: NSEvent) -> Bool {
         if key.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
            key.charactersIgnoringModifiers?.lowercased() == "z" {
-            Task { await calendarManager.undoLastChange() }
+            undoLastChange()
             return true
         }
         if key.modifierFlags.intersection([.command, .control, .option]) == .command,
@@ -1172,7 +1185,7 @@ struct CalendarTabView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Button {
-                    Task { await calendarManager.undoLastChange() }
+                    undoLastChange()
                 } label: {
                     Text("Undo")
                         .font(.system(size: 10, weight: .semibold))
@@ -1843,21 +1856,101 @@ struct CalendarTabView: View {
 
     private func commit(_ move: PendingMove, scope: EventScope) {
         pendingMove = nil
+        // Shown at its new time at once; the saves follow.
+        let hold = HeldMove(id: move.event.id, uid: move.event.externalID, from: move.event.start,
+                            start: move.start, end: move.end, isRepeating: move.event.hasRecurrenceRules)
+        // Dragged again: this drop replaces the last one's hold.
+        heldMoves.removeAll { $0.id == hold.id && $0.start == hold.from }
+        heldMoves.append(hold)
+        preview = nil
+        let push = MovePush()
         Task {
-            // Held until the calendar has reloaded, so the block doesn't
-            // jump back to its old spot for a moment first.
-            let moved = await calendarManager.moveEvent(move.event, to: move.start, end: move.end, scope: scope)
-            preview = nil
+            defer { heldMoves.removeAll { $0.token == hold.token } }
+            guard await calendarManager.moveEvent(move.event, to: move.start, end: move.end, scope: scope,
+                                                  alsoUndo: { await undoOnGoogle(move, push) }) else {
+                calendarManager.showProblem(Self.moveFailed)
+                return
+            }
             // Straight to Google too, ahead of the Mac's own upload.
-            if moved && scope == .thisEvent {
-                await googleCalendar.pushMove(of: move.event, to: move.start, end: move.end)
+            let result: GoogleCalendarManager.MoveResult = scope == .thisEvent
+                ? await googleCalendar.pushMove(of: move.event, to: move.start, end: move.end,
+                                                among: calendarManager.events, while: { !push.isUndone })
+                : .skipped
+            guard !push.isUndone else {
+                // Undone while it was on its way: Google goes back too.
+                if result == .saved { _ = await putBackOnGoogle(move) }
+                return
+            }
+            push.isSaved = result == .saved
+            switch result {
+            case .saved:
+                // Google has it. Held while the Mac's copy and the live
+                // reads catch up, so neither shows the old time meanwhile.
+                calendarManager.stopWatchingMove(id: move.event.id)
+                try? await Task.sleep(for: Self.savedMoveHold)
+            case .failed:
+                calendarManager.showProblem(Self.googleMoveFailed)
+            case .skipped:
+                break
             }
         }
+    }
+
+    private static let savedMoveHold: Duration = .seconds(30)
+    private static let moveFailed = "Couldn't save the move"
+    private static let googleMoveFailed = "Google didn't save the move"
+
+    /// One drop's trip to Google, shared with its undo.
+    @MainActor
+    private final class MovePush {
+        var isUndone = false
+        var isSaved = false
+    }
+
+    /// Undoing a drop: stops it reaching Google if it hasn't yet, and puts
+    /// Google's copy back if it has, so the Mac's sync can't bring the move back.
+    private func undoOnGoogle(_ move: PendingMove, _ push: MovePush) async -> Bool {
+        push.isUndone = true
+        guard push.isSaved else { return true }
+        return await putBackOnGoogle(move)
+    }
+
+    private func putBackOnGoogle(_ move: PendingMove) async -> Bool {
+        let moved = move.event.moved(to: move.start, end: move.end)
+        return await googleCalendar.pushMove(of: moved, to: move.event.start, end: move.event.end,
+                                             among: calendarManager.events) != .failed
+    }
+
+    /// Undo puts blocks back where the calendar has them, so nothing stays held.
+    private func undoLastChange() {
+        heldMoves = []
+        Task { await calendarManager.undoLastChange() }
     }
 
     private func cancelPendingMove() {
         pendingMove = nil
         preview = nil
+    }
+
+    /// A header warning in full, under the header; click to close.
+    @ViewBuilder
+    private var problemDetailCard: some View {
+        if let detail = problemDetail {
+            Button { problemDetail = nil } label: {
+                Text(detail)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(10)
+                    .frame(maxWidth: 360, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(white: 0.14)))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.orange.opacity(0.6), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 34)
+            .transition(.opacity)
+        }
     }
 
     @ViewBuilder

@@ -79,17 +79,32 @@ class CalendarManager: ObservableObject {
     /// Moves just made, watched for the calendar's own sync putting them back.
     private var watchedMoves: [WatchedMove] = []
     static let syncRevertMessage = "Not saving: re-add account in Internet Accounts"
+    static let syncRevertDetail = "Your Mac's calendar account isn't saving changes: a move you made was put back by its sync. Open System Settings › Internet Accounts and sign in to the account again. With Google connected in Chora's Settings, moves are also sent straight to Google."
+
+    /// The whole message behind a short one in the header, for when it's clicked.
+    static func detail(for problem: String) -> String {
+        problem == syncRevertMessage ? syncRevertDetail : problem
+    }
 
     struct WatchedMove: Equatable {
         let id: String
         let oldStart: Date
         let newStart: Date
         let expires: Date
+        /// Seen at its new time at least once. A read that started before
+        /// the save can still show the old time; only a jump back after
+        /// this counts.
+        var hasLanded = false
     }
 
-    /// True when the event is back at its old time and gone from the new one:
-    /// the account's sync threw the move away.
+    static func hasLanded(_ move: WatchedMove, in events: [EventModel]) -> Bool {
+        events.contains { $0.id == move.id && $0.start == move.newStart }
+    }
+
+    /// True when the event, once seen at its new time, is back at its old
+    /// time and gone from the new one: the account's sync threw it away.
     static func wasReverted(_ move: WatchedMove, in events: [EventModel]) -> Bool {
+        guard move.hasLanded else { return false }
         let times = events.filter { $0.id == move.id }.map(\.start)
         return times.contains(move.oldStart) && !times.contains(move.newStart)
     }
@@ -308,11 +323,12 @@ class CalendarManager: ObservableObject {
 
     /// Moves or resizes an event, then reloads so the screen shows what the
     /// calendar actually holds.
-    func moveEvent(_ event: EventModel, to start: Date, end: Date, scope: EventScope = .thisEvent) async -> Bool {
+    func moveEvent(_ event: EventModel, to start: Date, end: Date, scope: EventScope = .thisEvent,
+                   alsoUndo: (() async -> Bool)? = nil) async -> Bool {
         var edit = EventEdit(event)
         edit.start = start
         edit.end = end
-        return await updateEvent(event, edit: edit, scope: scope)
+        return await updateEvent(event, edit: edit, scope: scope, alsoUndo: alsoUndo)
     }
 
     /// The calendar a typed event goes into, for the preview line.
@@ -594,9 +610,21 @@ class CalendarManager: ObservableObject {
         checkWatchedMoves(against: eventsResult)
     }
 
+    /// For a move Google already has: the Mac's copy catches up on its next
+    /// sync, so a moment at the old time there isn't a failure.
+    func stopWatchingMove(id: String) {
+        watchedMoves.removeAll { $0.id == id }
+    }
+
     private func checkWatchedMoves(against fetched: [EventModel]) {
         let now = Date()
-        watchedMoves.removeAll { $0.expires <= now }
+        watchedMoves = watchedMoves
+            .filter { $0.expires > now }
+            .map { move in
+                var updated = move
+                updated.hasLanded = move.hasLanded || Self.hasLanded(move, in: fetched)
+                return updated
+            }
         guard let reverted = watchedMoves.first(where: { Self.wasReverted($0, in: fetched) }) else { return }
         watchedMoves.removeAll { $0 == reverted }
         showProblem(Self.syncRevertMessage, for: Self.syncWarningDisplay)
