@@ -265,26 +265,40 @@ extension GoogleCalendarFormat {
                        settle: TimeInterval = 120) -> [EventModel] {
         var used = Set<String>()
         var result: [EventModel] = []
+        // A Google event carrying one of these is only ever paired by its id.
+        let macUIDs = Set(events.compactMap(\.externalID))
         for event in events {
-            guard let items = remote[event.calendar.id], let uid = event.externalID else {
+            guard let items = remote[event.calendar.id] else {
                 result.append(event)
                 continue
             }
-            let sameUID = items.filter { $0.uid == uid && !used.contains($0.id) }
+            let sameUID = event.externalID.map { uid in items.filter { $0.uid == uid && !used.contains($0.id) } } ?? []
             let match = sameUID.first { ($0.originalStart ?? $0.start) == event.start }
                 ?? sameUID.first { $0.start == event.start }
                 ?? (event.hasRecurrenceRules ? nil : sameUID.first)
+                // Ids that don't line up, as for a series the Mac has just
+                // split: the same title and times in the same calendar.
+                ?? items.first { !used.contains($0.id) && !macUIDs.contains($0.uid) && isSameEvent($0, event) }
             guard let match else {
-                let isSettled = event.lastModified.map { now.timeIntervalSince($0) > settle } ?? false
+                // One without an id yet can't be looked for on Google: kept.
+                let isSettled = event.externalID != nil
+                    && (event.lastModified.map { now.timeIntervalSince($0) > settle } ?? false)
                 if !isSettled { result.append(event) }
                 continue
             }
             used.insert(match.id)
             result.append(newer(match, than: event))
         }
+        // Google's old copy of an event just changed on the Mac, while the
+        // change uploads: a repeating event moved "this and following" comes
+        // back from the Mac as a new series with a new id, and would show
+        // twice until Google has it.
+        let justChanged = Set(events.filter { event in
+            event.lastModified.map { now.timeIntervalSince($0) < settle } ?? false
+        }.map { "\($0.calendar.id)|\($0.title)" })
         for (calendarID, items) in remote {
             guard let calendar = calendars[calendarID] else { continue }
-            for item in items where !used.contains(item.id) {
+            for item in items where !used.contains(item.id) && !justChanged.contains("\(calendarID)|\(item.title)") {
                 result.append(EventModel(
                     id: googleOnlyPrefix + item.id, start: item.start, end: item.end,
                     title: item.title, location: item.location, notes: nil, url: nil,
@@ -295,6 +309,13 @@ extension GoogleCalendarFormat {
             }
         }
         return result.sorted { $0.start < $1.start }
+    }
+
+    /// The same title and times: how Google's copy is told apart when its
+    /// id and the Mac's don't line up.
+    static func isSameEvent(_ item: GoogleEventSnapshot, _ event: EventModel) -> Bool {
+        item.title == event.title && item.start == event.start && item.end == event.end
+            && item.isAllDay == event.isAllDay
     }
 
     /// Google's title, place and (for timed events) time, if Google's copy
