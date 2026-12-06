@@ -3,26 +3,33 @@
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.11.1</title>
-            <pubDate>Fri, 04 Dec 2026 19:09:32 -0800</pubDate>
+            <title>0.11.2</title>
+            <pubDate>Sat, 05 Dec 2026 17:53:13 -0800</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1493</sparkle:version>
-            <sparkle:shortVersionString>0.11.1</sparkle:shortVersionString>
+            <sparkle:version>1499</sparkle:version>
+            <sparkle:shortVersionString>0.11.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h3>Changed</h3>
+            <description><![CDATA[<h3>Added</h3>
 <ul>
-<li><strong>Dragged events stay where you drop them.</strong> The block moves to its new time the instant you let go and stays there while the move saves, instead of jumping back for a moment.</li>
+<li><strong>New events go straight to Google.</strong> With Google connected, an event made in the new-event card or the + bar shows on Google within a second, and it can be dragged, edited or deleted right away, before your Mac&#x27;s own sync catches up.</li>
+<li><strong>Pick how many days.</strong> Click 4 Days again to choose 2, 3, 4 or 5 days. Chora remembers your choice, and the arrows step by that many days.</li>
+<li><strong>&quot;Chora updated&quot; notice.</strong> After an update installs, the notch says which version you&#x27;re on. Chora also checks for updates every 10 minutes.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>Deletes are instant on Google too</strong>, with Undo putting the event back everywhere.</li>
+<li><strong>Colors match Google Calendar.</strong> Events are filled with the same colors Google Calendar shows in dark mode, instead of a faint tint.</li>
+<li><strong>Switching views is instant.</strong> Chora keeps the month around the day you&#x27;re looking at loaded, so Day, 4 Days, Week and Month switch without a pause.</li>
+<li><strong>Tidier new-event card.</strong> The calendar and color sit next to the title, and Save is at the bottom.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li><strong>Moves save to Google reliably.</strong> Chora finds the right event on Google even when your Mac&#x27;s copy is behind, and when Google says requests are coming too fast it waits and tries again instead of dropping the move. If Google still won&#x27;t take it, the header says so.</li>
-<li><strong>Undo puts Google back too</strong>, so an undone move can&#x27;t come back with the next sync.</li>
-<li><strong>No more doubled events.</strong> Moving part of a repeating event no longer shows it twice while the change uploads, and an event whose copies on the Mac and Google don&#x27;t share an id is matched up by title and time.</li>
-<li><strong>The &quot;Not saving&quot; warning only shows when a move really was undone by your Mac&#x27;s sync</strong>, and clicking it explains what to do.</li>
+<li><strong>New events no longer vanish for a moment</strong> right after you add them.</li>
+<li><strong>Day names line up</strong> across the week header, whatever all-day events or tasks a day has.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.1/Chora.dmg" length="10331212" type="application/octet-stream" sparkle:edSignature="oIbVkT3d88UbTUQ4z5FWVpuoF0Tenzfchseys118btKLKhyGyWyDPzWk65D/t/qyhNRHsJvjRAO2SQVfT8+DDg=="/>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.2/Chora.dmg" length="10430961" type="application/octet-stream" sparkle:edSignature="PG/gxGI3VrOhh9O366IrLG9hKVzy8tZAC04z5C82TKH/2x2lpjeEDDGvAYy+VhZ4OBh5L424VukUr+aZ8AuBBw=="/>
         </item>
     </channel>
 </rss>
