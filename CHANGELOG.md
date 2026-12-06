@@ -11,6 +11,19 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.3 — 2026-12-06
+
+### Added
+
+- **Hide the notch for full-screen apps you choose.** In Settings › General › Full screen, pick "Hide for apps I choose" and add your games or apps. While one of them is full screen, the notch stays shut and won't open on hover, so the top of the screen belongs to the app. "Hide for all apps" and "Hide for media app only" now keep the notch shut the same way.
+- **Quick switch for full-screen hiding.** Turn it on or off from the menu bar menu ("Hide Notch in Full Screen"), or set a shortcut for it in Settings › Shortcuts.
+
+### Fixed
+
+- **No more "Couldn't save the move."** Events on calendars you can't edit, like holidays, Canvas or a shared view-only calendar, can't be dragged, just like Google Calendar, and still open on click. An event just changed on your phone or the web can be moved right away, before your Mac syncs it.
+
+---
+
 ## 0.11.2 — 2026-12-05
 
 ### Added

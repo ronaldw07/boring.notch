@@ -66,11 +66,12 @@ action, without opening anything.
 - **Quick to move around.** Hover the notch and press 1 to 5 to switch tabs
   (or ⌥1 to ⌥5 from anywhere while it's open), the calendar has its own
   keyboard shortcuts, a shelf holds files you drop on the notch, and
-  clipboard history brings back anything you copied.
+  clipboard history brings back anything you copied. It stays shut over
+  full-screen games and apps you choose, with a menu bar switch to flip it.
 
 ## How it's built and shipped
 
-- **Small releases, often.** 32 versions since September 2026, each with a
+- **Small releases, often.** 33 versions since September 2026, each with a
   plain-language entry in the [changelog](./CHANGELOG.md) that doubles as the
   in-app update note and the website's "What's new".
 - **Updates install themselves.** Signed releases go out through an in-app
