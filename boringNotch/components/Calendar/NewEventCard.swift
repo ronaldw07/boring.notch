@@ -66,50 +66,50 @@ struct NewEventCard: View {
                     .foregroundStyle(.white)
                     .focused($isTitleFocused)
                     .onSubmit(save)
+                // Where it goes sits with what it's called.
+                HStack(spacing: 4) {
+                    calendarMenu
+                    if canInvite { colorMenu }
+                }
                 closeButton
             }
 
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    row("clock", timeText)
+            VStack(alignment: .leading, spacing: 5) {
+                row("clock", timeText)
+                HStack(spacing: 6) {
+                    repeatMenu
+                    reminderMenu
+                }
+                if case .custom = repeats {
+                    CustomRepeatEditor(start: start, custom: customBinding)
+                }
+                if canInvite {
                     HStack(spacing: 6) {
-                        repeatMenu
-                        reminderMenu
+                        field("person.2", "Add guests (emails)", text: $guestsText)
+                        meetToggle
                     }
-                    if case .custom = repeats {
-                        CustomRepeatEditor(start: start, custom: customBinding)
-                    }
-                    if canInvite {
-                        HStack(spacing: 6) {
-                            field("person.2", "Add guests (emails)", text: $guestsText)
-                            meetToggle
-                        }
-                    }
-                    field("mappin.and.ellipse", "Add location", text: $location)
-                    field("text.alignleft", "Add description", text: $notes)
-                    if saveFailed {
-                        Text(invites ? "Couldn't save it. Guests, Meet and colors need a Google calendar." : "Couldn't save it. This calendar may be read-only.")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.orange)
-                    }
+                }
+                field("mappin.and.ellipse", "Add location", text: $location)
+                field("text.alignleft", "Add description", text: $notes)
+            }
+
+            HStack(spacing: 8) {
+                if saveFailed {
+                    Text(invites ? "Couldn't save it. Guests, Meet and colors need a Google calendar." : "Couldn't save it. This calendar may be read-only.")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.orange)
                 }
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 6) {
-                    HStack(spacing: 4) {
-                        calendarMenu
-                        if canInvite { colorMenu }
-                    }
-                    Button(action: save) {
-                        Text("Save")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .frame(height: 22)
-                            .background(Capsule().fill(Color.accentColor))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
+                Button(action: save) {
+                    Text("Save")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 22)
+                        .background(Capsule().fill(Color.accentColor))
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
             }
         }
         .padding(12)
