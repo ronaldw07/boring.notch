@@ -169,6 +169,7 @@ class CalendarManager: ObservableObject {
         self.eventCalendars = all.filter { !$0.isReminder }
         self.reminderLists = all.filter { $0.isReminder }
         self.allCalendars = all // for legacy compatibility, can be removed if not needed
+        editableCalendarIDs = calendarService.editableEventCalendarIDs
         updateSelectedCalendars()
     }
 
@@ -347,6 +348,14 @@ class CalendarManager: ObservableObject {
 
     /// Where a new event goes unless another calendar is picked.
     var newEventCalendarID: String? { calendarService.newEventCalendarID }
+
+    /// Whether the event's calendar takes changes: holidays, subscriptions
+    /// and calendars shared read-only don't.
+    func canChange(_ event: EventModel) -> Bool {
+        editableCalendarIDs.contains(event.calendar.id)
+    }
+    /// Read with the calendar list, so drawing each block doesn't ask macOS.
+    private var editableCalendarIDs: Set<String> = []
 
     /// The event calendars a new event can go into.
     var editableEventCalendars: [CalendarModel] {

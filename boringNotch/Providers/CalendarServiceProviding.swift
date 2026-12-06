@@ -113,11 +113,17 @@ class CalendarService: CalendarServiceProviding {
             end: originalStart.addingTimeInterval(2 * 86_400),
             calendars: nil
         )
-        return store.events(matching: window).first {
+        let exact = store.events(matching: window).first {
             $0.calendarItemIdentifier == id
                 && abs($0.startDate.timeIntervalSince(originalStart)) < 1
                 && $0.calendar.allowsContentModifications
         }
+        if let exact { return exact }
+        // A one-off changed elsewhere (phone, web) that the Mac hasn't
+        // synced yet still has its old time here; its id is enough.
+        guard let event = store.calendarItem(withIdentifier: id) as? EKEvent,
+              !event.hasRecurrenceRules, event.calendar.allowsContentModifications else { return nil }
+        return event
     }
 
     /// Whether the occurrence still exists and its calendar allows changes.
@@ -196,7 +202,10 @@ class CalendarService: CalendarServiceProviding {
     /// of its series. For the whole series the first occurrence moves by as
     /// much as this one did, so every occurrence keeps its own day.
     func updateEvent(id: String, originalStart: Date, edit: EventEdit, scope: EventScope) async -> ChangedOccurrence? {
-        guard let occurrence = editableOccurrence(id: id, originalStart: originalStart) else { return nil }
+        guard let occurrence = editableOccurrence(id: id, originalStart: originalStart) else {
+            NSLog("CalendarService: event to change not found, or its calendar is read-only")
+            return nil
+        }
         let target: EKEvent
         let span: EKSpan
         switch scope {
@@ -210,7 +219,11 @@ class CalendarService: CalendarServiceProviding {
             target = store.calendarItem(withIdentifier: id) as? EKEvent ?? occurrence
             span = .futureEvents
         }
-        let newStart = target.startDate.addingTimeInterval(edit.start.timeIntervalSince(originalStart))
+        // One occurrence lands where it was asked, even if the Mac's copy is
+        // behind; a series shifts by the same amount.
+        let newStart = scope == .thisEvent
+            ? edit.start
+            : target.startDate.addingTimeInterval(edit.start.timeIntervalSince(originalStart))
         // Only what differs from this occurrence is carried over, so moving
         // a whole series doesn't copy one occurrence's own title onto it.
         if edit.title != occurrence.title { target.title = edit.title }

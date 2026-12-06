@@ -1540,7 +1540,7 @@ struct CalendarTabView: View {
                     isCurrent: item.event.start <= now && now < item.event.end,
                     isExpanded: isExpanded,
                     previewRange: shown.map { (day.addingTimeInterval($0.start), day.addingTimeInterval($0.end)) },
-                    showsGrips: x(for: end) - x(for: start) > 48
+                    showsGrips: x(for: end) - x(for: start) > 48 && canReschedule(item.event)
                 )
                 .frame(width: max(4, x(for: end) - x(for: start) - 2), height: laneHeight)
                 .offset(x: x(for: start) + 1, y: laneY(item.lane))
@@ -1714,7 +1714,7 @@ struct CalendarTabView: View {
                     isCurrent: item.event.start <= now && now < item.event.end,
                     isExpanded: frame.height >= 28,
                     previewRange: shown.map { (shownDay.addingTimeInterval($0.start), shownDay.addingTimeInterval($0.end)) },
-                    showsGrips: frame.height > 30 && frame.width > 30,
+                    showsGrips: frame.height > 30 && frame.width > 30 && canReschedule(item.event),
                     isVertical: true
                 )
                 .frame(width: max(4, frame.width - 2), height: max(4, frame.height - 1))
@@ -1850,6 +1850,11 @@ struct CalendarTabView: View {
 
     /// The block under a point, and which part of it: the edges resize,
     /// the middle moves.
+    /// An event in a calendar that takes changes; not a reminder.
+    private func canReschedule(_ event: EventModel) -> Bool {
+        event.type.isEvent && calendarManager.canChange(event)
+    }
+
     private func hit(at point: CGPoint) -> (item: DayTimelineLayout.Placed, mode: DayTimelineLayout.DragMode)? {
         isColumns ? verticalHit(at: point) : horizontalHit(at: point)
     }
@@ -1907,8 +1912,9 @@ struct CalendarTabView: View {
             current.moved = true
             activeDrag = current
         }
-        // Reminders and the like can be clicked but not rescheduled here.
-        guard current.item.event.type.isEvent else { return }
+        // Reminders, holidays and other read-only events can be clicked
+        // but not rescheduled, as in Google Calendar.
+        guard canReschedule(current.item.event) else { return }
 
         let span = DayTimelineLayout.adjusted(
             start: current.item.start,
@@ -2190,7 +2196,7 @@ struct CalendarTabView: View {
 
     private func cursor(at point: CGPoint) -> NSCursor {
         pointer.point = point
-        guard let found = hit(at: point), found.item.event.type.isEvent else { return .arrow }
+        guard let found = hit(at: point), canReschedule(found.item.event) else { return .arrow }
         switch found.mode {
         case .move: return .openHand
         case .resizeEnd: return isColumns ? .resizeUpDown : .resizeLeftRight
