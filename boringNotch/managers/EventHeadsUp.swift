@@ -13,7 +13,9 @@ import SwiftUI
 
 struct EventHeadsUpNotice: Equatable {
     let title: String
-    let minutes: Int
+    /// Right of the notch, e.g. "in 5 min".
+    let detail: String
+    let icon: String
     let color: NSColor
 }
 
@@ -68,12 +70,13 @@ final class EventHeadsUp {
         due.forEach { announced.insert(Self.key($0)) }
         show(EventHeadsUpNotice(
             title: next.title,
-            minutes: EventHeadsUpRule.minutes(until: next.start, now: now),
+            detail: "in \(EventHeadsUpRule.minutes(until: next.start, now: now)) min",
+            icon: "calendar",
             color: next.calendar.color
         ))
     }
 
-    private func show(_ notice: EventHeadsUpNotice) {
+    func show(_ notice: EventHeadsUpNotice) {
         let coordinator = BoringViewCoordinator.shared
         withAnimation(.smooth) { coordinator.eventHeadsUp = notice }
         hideTask?.cancel()
@@ -100,7 +103,7 @@ struct EventHeadsUpView: View {
     var body: some View {
         HStack(spacing: 0) {
             HStack(spacing: 5) {
-                Image(systemName: "calendar")
+                Image(systemName: notice.icon)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color(nsColor: notice.color))
                 Text(notice.title)
@@ -116,7 +119,7 @@ struct EventHeadsUpView: View {
                 .fill(.black)
                 .frame(width: notchWidth + 10)
 
-            Text("in \(notice.minutes) min")
+            Text(notice.detail)
                 .font(.system(size: 12, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.75))

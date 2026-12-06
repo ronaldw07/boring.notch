@@ -185,6 +185,8 @@ extension Defaults.Keys {
     static let showFullEventTitles = Key<Bool>("showFullEventTitles", default: false)
     static let autoScrollToNextEvent = Key<Bool>("autoScrollToNextEvent", default: true)
     static let eventHeadsUp = Key<Bool>("eventHeadsUp", default: true)
+    /// Build number of the last launch, to tell when Chora has just updated.
+    static let lastSeenBuild = Key<Int?>("lastSeenBuild", default: nil)
     /// Times given to Google tasks in Chora, minutes after midnight, by task
     /// id. Google Tasks keeps only a date, so these live on this Mac.
     static let googleTaskTimes = Key<[String: Int]>("googleTaskTimes", default: [:])

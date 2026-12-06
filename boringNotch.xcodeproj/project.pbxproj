@@ -95,6 +95,7 @@
 		AA11WxManagerBLD00000 /* WeatherManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11WxManagerFILE0000 /* WeatherManager.swift */; };
 		AA11GCalMgrBLD0000000 /* GoogleCalendarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11GCalMgrFILE000000 /* GoogleCalendarManager.swift */; };
 		CDB8C2FEF85414AF2724210D /* EventHeadsUp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB8C2FEF85414AF2724210D /* EventHeadsUp.swift */; };
+		CDB8C2FEF85414AF2724210E /* UpdateNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB8C2FEF85414AF2724210E /* UpdateNotice.swift */; };
 		AA01AudioSpectrumTapBLD0 /* AudioSpectrumTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01AudioSpectrumTapFILE /* AudioSpectrumTap.swift */; };
 		AA02ClipboardMgrBLD000 /* ClipboardManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA02ClipboardMgrFILE00 /* ClipboardManager.swift */; };
 		AA08TabHotkeysBLD00000 /* NotchTabHotkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA08TabHotkeysFILE0000 /* NotchTabHotkeys.swift */; };
@@ -294,6 +295,7 @@
 		AA11WxManagerFILE0000 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
 		AA11GCalMgrFILE000000 /* GoogleCalendarManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleCalendarManager.swift; sourceTree = "<group>"; };
 		CCB8C2FEF85414AF2724210D /* EventHeadsUp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventHeadsUp.swift; sourceTree = "<group>"; };
+		CCB8C2FEF85414AF2724210E /* UpdateNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateNotice.swift; sourceTree = "<group>"; };
 		AA01AudioSpectrumTapFILE /* AudioSpectrumTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSpectrumTap.swift; sourceTree = "<group>"; };
 		AA02ClipboardMgrFILE00 /* ClipboardManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardManager.swift; sourceTree = "<group>"; };
 		AA08TabHotkeysFILE0000 /* NotchTabHotkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchTabHotkeys.swift; sourceTree = "<group>"; };
@@ -584,6 +586,7 @@
 				AA11WxManagerFILE0000 /* WeatherManager.swift */,
 				AA11GCalMgrFILE000000 /* GoogleCalendarManager.swift */,
 				CCB8C2FEF85414AF2724210D /* EventHeadsUp.swift */,
+				CCB8C2FEF85414AF2724210E /* UpdateNotice.swift */,
 				AA01AudioSpectrumTapFILE /* AudioSpectrumTap.swift */,
 				AA02ClipboardMgrFILE00 /* ClipboardManager.swift */,
 				AA08TabHotkeysFILE0000 /* NotchTabHotkeys.swift */,
@@ -1112,6 +1115,7 @@
 				AA11WxManagerBLD00000 /* WeatherManager.swift in Sources */,
 				AA11GCalMgrBLD0000000 /* GoogleCalendarManager.swift in Sources */,
 				CDB8C2FEF85414AF2724210D /* EventHeadsUp.swift in Sources */,
+				CDB8C2FEF85414AF2724210E /* UpdateNotice.swift in Sources */,
 				AA01AudioSpectrumTapBLD0 /* AudioSpectrumTap.swift in Sources */,
 				AA02ClipboardMgrBLD000 /* ClipboardManager.swift in Sources */,
 				AA08TabHotkeysBLD00000 /* NotchTabHotkeys.swift in Sources */,

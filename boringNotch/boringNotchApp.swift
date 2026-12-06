@@ -37,6 +37,7 @@ struct DynamicNotchApp: App {
     init() {
         updaterController = SPUStandardUpdaterController(
             startingUpdater: true, updaterDelegate: Self.updateInstaller, userDriverDelegate: nil)
+        UpdateNotice.checkOften(updaterController.updater)
 
         // Initialize the settings window controller with the updater controller
         SettingsWindowController.shared.setUpdaterController(updaterController)
@@ -374,6 +375,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // change. Touching it here means capture starts at launch instead.
         _ = ClipboardManager.shared
         EventHeadsUp.shared.start()
+        UpdateNotice.announceIfUpdated()
         GoogleTasksManager.shared.startRefreshing()
 
         NotificationCenter.default.addObserver(
