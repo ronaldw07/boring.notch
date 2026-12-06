@@ -56,6 +56,89 @@ enum GoogleEventColor: Int, CaseIterable {
     }
 }
 
+/// How Google Calendar shows colors. Its API still sends a calendar's color
+/// from the classic palette, while the app shows the newer color with the
+/// same id, then softens it for the dark theme.
+enum GoogleCalendarColor {
+    /// Classic calendar color → the one Google Calendar shows, by id 1–24.
+    private static let modern: [String: String] = [
+        "ac725e": "795548", "d06b64": "e67c73", "f83a22": "d50000", "fa573c": "f4511e",
+        "ff7537": "ef6c00", "ffad46": "f09300", "42d692": "009688", "16a765": "0b8043",
+        "7bd148": "7cb342", "b3dc6c": "c0ca33", "fbe983": "e4c441", "fad165": "f6bf26",
+        "92e1c0": "33b679", "9fe1e7": "039be5", "9fc6e7": "4285f4", "4986e7": "3f51b5",
+        "9a9cff": "7986cb", "b99aff": "b39ddb", "c2c2c2": "616161", "cabdbf": "a79b8e",
+        "cca6ac": "ad1457", "f691b2": "d81b60", "cd74e6": "8e24aa", "a47ae2": "9e69af",
+    ]
+
+    /// The color Google Calendar shows for a calendar whose API color is
+    /// `hex` ("#9a9cff"). A custom color outside the palette shows as is.
+    static func shown(_ hex: String) -> String {
+        let bare = (hex.hasPrefix("#") ? String(hex.dropFirst()) : hex).lowercased()
+        return modern[bare].map { "#" + $0 } ?? hex
+    }
+
+    /// Google's dark theme keeps a color's hue, keeps this much of its
+    /// chroma, and lifts its lightness toward the middle.
+    private static let darkChroma = 0.7
+    private static let darkLightnessScale = 0.48
+    private static let darkLightnessFloor = 37.0
+
+    /// Text on every event in Google's dark theme.
+    static let darkThemeText = NSColor(srgbRed: 0x19 / 255, green: 0x19 / 255, blue: 0x19 / 255, alpha: 1)
+
+    /// `color` as Google Calendar's dark theme shows it.
+    static func darkTheme(_ color: NSColor) -> NSColor {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return color }
+        var lab = Lab(red: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent)
+        lab.l = darkLightnessScale * lab.l + darkLightnessFloor
+        lab.a *= darkChroma
+        lab.b *= darkChroma
+        let (red, green, blue) = lab.rgb
+        return NSColor(srgbRed: red, green: green, blue: blue, alpha: rgb.alphaComponent)
+    }
+
+    /// CIE L*a*b* (D65), converted to and from sRGB.
+    private struct Lab {
+        var l: Double, a: Double, b: Double
+        private static let white = (x: 0.95047, y: 1.0, z: 1.08883)
+        private static let edge = 6.0 / 29.0
+
+        init(red: CGFloat, green: CGFloat, blue: CGFloat) {
+            func linear(_ c: CGFloat) -> Double {
+                let c = Double(c)
+                return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+            }
+            func f(_ t: Double) -> Double {
+                t > pow(Self.edge, 3) ? cbrt(t) : t / (3 * Self.edge * Self.edge) + 4.0 / 29.0
+            }
+            let (r, g, bl) = (linear(red), linear(green), linear(blue))
+            let x = f((0.4124 * r + 0.3576 * g + 0.1805 * bl) / Self.white.x)
+            let y = f((0.2126 * r + 0.7152 * g + 0.0722 * bl) / Self.white.y)
+            let z = f((0.0193 * r + 0.1192 * g + 0.9505 * bl) / Self.white.z)
+            l = 116 * y - 16
+            a = 500 * (x - y)
+            b = 200 * (y - z)
+        }
+
+        var rgb: (CGFloat, CGFloat, CGFloat) {
+            func fInverse(_ t: Double) -> Double {
+                t > Self.edge ? t * t * t : 3 * Self.edge * Self.edge * (t - 4.0 / 29.0)
+            }
+            func gamma(_ c: Double) -> CGFloat {
+                let c = min(max(c, 0), 1)
+                return CGFloat(c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055)
+            }
+            let fy = (l + 16) / 116
+            let x = Self.white.x * fInverse(fy + a / 500)
+            let y = Self.white.y * fInverse(fy)
+            let z = Self.white.z * fInverse(fy - b / 200)
+            return (gamma(3.2406 * x - 1.5372 * y - 0.4986 * z),
+                    gamma(-0.9689 * x + 1.8758 * y + 0.0415 * z),
+                    gamma(0.0557 * x - 0.2040 * y + 1.0570 * z))
+        }
+    }
+}
+
 enum GoogleCalendarFormat {
     /// The rule Google wants in a new event's `recurrence`.
     static func rrule(_ repeats: EventRepeat) -> String? {
@@ -260,9 +343,11 @@ extension GoogleCalendarFormat {
     /// added. `remote` holds Google's events by the Mac calendar's id, only
     /// for calendars that read without error. A Mac event Google doesn't
     /// have is kept while it's new (`settle`): it may not have reached Google yet.
+    /// `readRange` is the span Google was read for: an event outside it
+    /// can't be missing from the read, so it's kept.
     static func merged(_ events: [EventModel], with remote: [String: [GoogleEventSnapshot]],
-                       calendars: [String: CalendarModel], now: Date = Date(),
-                       settle: TimeInterval = 120) -> [EventModel] {
+                       calendars: [String: CalendarModel], readRange: DateInterval? = nil,
+                       now: Date = Date(), settle: TimeInterval = 120) -> [EventModel] {
         var used = Set<String>()
         var result: [EventModel] = []
         // A Google event carrying one of these is only ever paired by its id.
@@ -283,7 +368,10 @@ extension GoogleCalendarFormat {
                 // One without an id yet can't be looked for on Google: kept.
                 let isSettled = event.externalID != nil
                     && (event.lastModified.map { now.timeIntervalSince($0) > settle } ?? false)
-                if !isSettled { result.append(event) }
+                let wasRead = readRange.map { range in
+                    event.start < range.end && (event.end > range.start || event.start >= range.start)
+                } ?? true
+                if !isSettled || !wasRead { result.append(event) }
                 continue
             }
             used.insert(match.id)
@@ -377,13 +465,89 @@ extension GoogleCalendarFormat {
     static func holding(_ moves: [HeldMove], in events: [EventModel]) -> [EventModel] {
         guard !moves.isEmpty else { return events }
         return events.compactMap { event -> EventModel? in
-            if event.id.hasPrefix(googleOnlyPrefix),
-               moves.contains(where: { $0.uid != nil && $0.uid == event.externalID && $0.from == event.start }) {
+            // Not the block being moved itself, when it's one only Google has.
+            if event.id.hasPrefix(googleOnlyPrefix), moves.contains(where: {
+                $0.id != event.id && $0.uid != nil && $0.uid == event.externalID && $0.from == event.start
+            }) {
                 return nil
             }
             guard let move = moves.last(where: { $0.covers(event) }) else { return event }
             return event.moved(to: move.start, end: move.end)
         }
         .sorted { $0.start < $1.start }
+    }
+}
+
+// MARK: - Events only Google has so far
+
+/// An event deleted on Google from Chora: Google's copy and the Mac's are
+/// both kept off screen, since either can still be in what's loaded.
+struct HiddenGoogleEvent: Hashable {
+    let uid: String
+    /// The occurrence; nil for every one with this id.
+    let start: Date?
+
+    /// What to hide for a delete: one occurrence of a repeating event, else
+    /// everything with its id. Events only Google has are always one
+    /// occurrence, as Google lists each one of a series apart.
+    init?(deleting event: EventModel, wholeSeries: Bool) {
+        guard let uid = event.externalID else { return nil }
+        self.uid = uid
+        let isOneOccurrence = !wholeSeries
+            && (event.hasRecurrenceRules || GoogleCalendarFormat.googleOnlyID(event.id) != nil)
+        start = isOneOccurrence ? event.start : nil
+    }
+}
+
+extension GoogleCalendarFormat {
+    /// Google's own id for an event only Google has so far; nil for the Mac's.
+    static func googleOnlyID(_ eventID: String) -> String? {
+        eventID.hasPrefix(googleOnlyPrefix) ? String(eventID.dropFirst(googleOnlyPrefix.count)) : nil
+    }
+
+    /// The shown events without the hidden ones, Google's copies and the Mac's.
+    static func without(_ hidden: Set<HiddenGoogleEvent>, in events: [EventModel]) -> [EventModel] {
+        guard !hidden.isEmpty else { return events }
+        return events.filter { event in
+            !hidden.contains { gone in
+                event.externalID == gone.uid && (gone.start == nil || event.start == gone.start)
+            }
+        }
+    }
+
+    /// Whether a Google event id is this event or one occurrence of it
+    /// ("<id>_20261205T190000Z"). Not a series split off from it
+    /// ("<id>_R20261205T190000"), which Google keeps as its own event.
+    static func isPart(_ itemID: String, of eventID: String) -> Bool {
+        guard itemID != eventID else { return true }
+        guard itemID.hasPrefix(eventID + "_") else { return false }
+        return itemID.dropFirst(eventID.count + 1).first?.isNumber == true
+    }
+
+    /// An edit as a Google PATCH body: title, place and notes (emptied ones
+    /// cleared) and times. The other kind of time is cleared, since Google
+    /// merges what's sent into what it has. Notes are left as Google has
+    /// them unless `sendsNotes`: an event read only from Google comes
+    /// without its description, so sending none would erase it.
+    static func edited(_ edit: EventEdit, sendsNotes: Bool = true, timeZone: TimeZone = .current,
+                       calendar: Calendar = .current) -> [String: Any] {
+        var body = newEvent(
+            title: edit.title, start: edit.start, end: edit.end, isAllDay: edit.isAllDay,
+            location: nil, notes: nil, guests: [], addsMeet: false, repeats: .never,
+            reminderMinutes: nil, timeZone: timeZone, calendar: calendar
+        )
+        body["location"] = edit.location ?? ""
+        if sendsNotes { body["description"] = edit.notes ?? "" }
+        for key in ["start", "end"] {
+            guard var time = body[key] as? [String: Any] else { continue }
+            if edit.isAllDay {
+                time["dateTime"] = NSNull()
+                time["timeZone"] = NSNull()
+            } else {
+                time["date"] = NSNull()
+            }
+            body[key] = time
+        }
+        return body
     }
 }

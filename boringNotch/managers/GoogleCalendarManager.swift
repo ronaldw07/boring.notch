@@ -27,7 +27,12 @@ final class GoogleCalendarManager: ObservableObject {
     /// Events as Google has them, by the Mac calendar's id; only calendars
     /// that read without error are here.
     @Published private(set) var remoteEvents: [String: [GoogleEventSnapshot]] = [:]
+    /// The span `remoteEvents` was read for.
+    @Published private(set) var remoteRange: DateInterval?
     private var liveRange: (start: Date, end: Date, calendars: [CalendarModel])?
+    /// Bumped when an event is added or taken out here; a read that began
+    /// before the change is out of date and dropped.
+    private var localChanges = 0
     private var liveTask: Task<Void, Never>?
     private static let liveInterval: Duration = .seconds(3)
     /// The calendar list (names, colors) changes rarely; re-read it this often.
@@ -75,7 +80,9 @@ final class GoogleCalendarManager: ObservableObject {
         let entries = (reply["items"] as? [[String: Any]] ?? []).compactMap { item -> Entry? in
             guard let id = item["id"] as? String else { return nil }
             let names = [id, item["summary"] as? String, item["summaryOverride"] as? String].compactMap { $0 }
-            let color = (item["backgroundColor"] as? String).flatMap(NSColor.init(googleHex:))
+            let color = (item["backgroundColor"] as? String)
+                .map(GoogleCalendarColor.shown)
+                .flatMap(NSColor.init(googleHex:))
             return Entry(id: id, names: Set(names), color: color)
         }
         calendarList = entries
@@ -213,7 +220,10 @@ final class GoogleCalendarManager: ObservableObject {
             return value
         }
         let target: (calendarID: String, id: String)
-        if let (calendarID, item) = try await find(event), let id = item["id"] as? String {
+        if let googleID = GoogleCalendarFormat.googleOnlyID(event.id),
+           let calendarID = await googleCalendarID(for: event.calendar) {
+            target = (calendarID, googleID)
+        } else if let (calendarID, item) = try await find(event), let id = item["id"] as? String {
             target = (calendarID, id)
         } else if let paired = await pairedCopy(of: event, among: macEvents) {
             target = paired
@@ -277,19 +287,149 @@ final class GoogleCalendarManager: ObservableObject {
         }
     }
 
-    /// Adds an event with guests or a Meet link; invites go out by email.
-    /// Returns its id, for undo.
-    func create(in calendarID: String, body: [String: Any], addsMeet: Bool) async -> String? {
+    /// Adds an event; any invites go out by email. It shows in the Mac
+    /// calendar `shownIn` at once, ahead of the next live read and the
+    /// Mac's own sync. Returns its id, for undo.
+    func create(in calendarID: String, body: [String: Any], addsMeet: Bool,
+                shownIn modelID: String? = nil) async -> String? {
         do {
             let path = "/calendars/\(Self.escaped(calendarID))/events?sendUpdates=all"
                 + (addsMeet ? "&conferenceDataVersion=1" : "")
             let item = try await request("POST", path, body: body)
             // Show its color now, before the shown days next change.
             colors.merge(GoogleCalendarFormat.colors(in: [item])) { $1 }
+            // Only into a calendar already read: a list of just this one
+            // would stand for all of Google's events there.
+            if let modelID, remoteEvents[modelID] != nil, let snapshot = GoogleCalendarFormat.snapshot(of: item) {
+                remoteEvents[modelID]?.append(snapshot)
+            }
+            localChanges += 1
             return item["id"] as? String
         } catch {
             Self.log.notice("couldn't create event: \(String(describing: error), privacy: .public)")
             return nil
+        }
+    }
+
+    /// Takes an event out of the live read at once, as when its creation is
+    /// undone, along with the occurrences of a repeating one. Returns what
+    /// it took out, by the Mac calendar's id, so it can be put back.
+    @discardableResult
+    func forget(eventID: String) -> [String: [GoogleEventSnapshot]] {
+        localChanges += 1
+        var removed: [String: [GoogleEventSnapshot]] = [:]
+        for (modelID, items) in remoteEvents {
+            let gone = items.filter { GoogleCalendarFormat.isPart($0.id, of: eventID) }
+            guard !gone.isEmpty else { continue }
+            removed[modelID] = gone
+            remoteEvents[modelID] = items.filter { !GoogleCalendarFormat.isPart($0.id, of: eventID) }
+        }
+        return removed
+    }
+
+    /// Puts back what `forget` took out, where those calendars are still loaded.
+    private func putBack(_ removed: [String: [GoogleEventSnapshot]]) {
+        localChanges += 1
+        for (modelID, items) in removed {
+            guard let shown = remoteEvents[modelID] else { continue }
+            remoteEvents[modelID] = shown + items.filter { item in !shown.contains { $0.id == item.id } }
+        }
+    }
+
+    // MARK: - Deleting straight on Google
+
+    /// Deleted here, Google's copy and the Mac's, kept off screen: the Mac's
+    /// copy goes with its own next sync.
+    @Published private(set) var hiddenEvents: Set<HiddenGoogleEvent> = []
+
+    func hide(_ event: HiddenGoogleEvent) { hiddenEvents.insert(event) }
+
+    func unhide(_ event: HiddenGoogleEvent) { hiddenEvents.remove(event) }
+
+    /// Deletes an event on Google at once: the occurrence, or with
+    /// `wholeSeries` the whole repeating event. Guests get Google's
+    /// cancellation. Returns how to put it back, the same event with its
+    /// guests and color, or nil if Google doesn't have it or won't delete it.
+    func deleteNow(_ event: EventModel, wholeSeries: Bool) async -> (() async -> Bool)? {
+        guard await ensureAvailable() else { return nil }
+        do {
+            let target: (calendarID: String, id: String)
+            if let googleID = GoogleCalendarFormat.googleOnlyID(event.id) {
+                guard let calendarID = await googleCalendarID(for: event.calendar) else { return nil }
+                target = (calendarID, googleID)
+            } else {
+                guard let (calendarID, item) = try await retryingRateLimits({ try await self.find(event) }),
+                      let id = item["id"] as? String else {
+                    Self.log.notice("delete not sent, event not found on Google")
+                    return nil
+                }
+                target = (calendarID, wholeSeries ? item["recurringEventId"] as? String ?? id : id)
+            }
+            let (calendarID, id) = target
+            _ = try await retryingRateLimits {
+                try await self.request("DELETE", "/calendars/\(Self.escaped(calendarID))/events/\(Self.escaped(id))?sendUpdates=all")
+            }
+            Self.log.notice("deleted on Google")
+            let removed = forget(eventID: id)
+            return { [weak self] in
+                guard let self else { return false }
+                // Back on screen at once; taken out again if Google won't.
+                self.putBack(removed)
+                guard await self.restore(id, in: calendarID) else {
+                    self.forget(eventID: id)
+                    return false
+                }
+                return true
+            }
+        } catch {
+            Self.log.notice("couldn't delete event: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    /// Takes back a delete made here: Google keeps deleted events for a
+    /// while, and marking one confirmed again brings back the same event.
+    private func restore(_ eventID: String, in calendarID: String) async -> Bool {
+        do {
+            _ = try await retryingRateLimits {
+                try await self.request("PATCH", "/calendars/\(Self.escaped(calendarID))/events/\(Self.escaped(eventID))?sendUpdates=all",
+                                       body: ["status": "confirmed"])
+            }
+            Self.log.notice("restored on Google")
+            return true
+        } catch {
+            Self.log.notice("couldn't restore event: \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
+
+    /// Runs a request again after a wait when Google says requests came too
+    /// fast, as moves do.
+    private func retryingRateLimits<T>(_ work: () async throws -> T) async throws -> T {
+        for attempt in 0..<Self.moveRetries {
+            do {
+                return try await work()
+            } catch is RateLimited {
+                try? await Task.sleep(for: .seconds(Self.backoff(attempt: attempt)))
+            }
+        }
+        return try await work()
+    }
+
+    /// Saves an edit to an event only Google has so far: title, place,
+    /// times, and notes when `sendsNotes`.
+    func edit(_ event: EventModel, to edit: EventEdit, sendsNotes: Bool) async -> Bool {
+        guard let googleID = GoogleCalendarFormat.googleOnlyID(event.id),
+              await ensureAvailable(),
+              let calendarID = await googleCalendarID(for: event.calendar) else { return false }
+        do {
+            _ = try await request("PATCH", "/calendars/\(Self.escaped(calendarID))/events/\(Self.escaped(googleID))",
+                                  body: GoogleCalendarFormat.edited(edit, sendsNotes: sendsNotes,
+                                                                    timeZone: event.timeZone ?? .current))
+            return true
+        } catch {
+            Self.log.notice("couldn't save edit: \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 
@@ -309,10 +449,12 @@ final class GoogleCalendarManager: ObservableObject {
     /// elsewhere show before the Mac's own sync brings them in.
     func loadColors(from start: Date, to end: Date, calendars models: [CalendarModel]) async {
         liveRange = (start, end, models)
+        let changesBefore = localChanges
         guard await ensureAvailable() else {
             if !colors.isEmpty { colors = [:] }
             if !calendarColors.isEmpty { calendarColors = [:] }
             if !remoteEvents.isEmpty { remoteEvents = [:] }
+            remoteRange = nil
             return
         }
         if let loaded = calendarListLoadedAt, Date().timeIntervalSince(loaded) > Self.calendarListMaxAge {
@@ -332,9 +474,15 @@ final class GoogleCalendarManager: ObservableObject {
                 Self.log.notice("couldn't load events: \(String(describing: error), privacy: .public)")
             }
         }
+        // An event added or removed while this read was out: the next one has it.
+        guard localChanges == changesBefore else { return }
+        // Other days were asked for meanwhile: their own read lands.
+        guard liveRange?.start == start, liveRange?.end == end else { return }
         if found != colors { colors = found }
         if foundCalendarColors != calendarColors { calendarColors = foundCalendarColors }
         if foundEvents != remoteEvents { remoteEvents = foundEvents }
+        let readRange = DateInterval(start: start, end: max(start, end))
+        if readRange != remoteRange { remoteRange = readRange }
     }
 
     /// Every event between two moments, page by page.

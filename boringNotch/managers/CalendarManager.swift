@@ -20,6 +20,8 @@ class CalendarManager: ObservableObject {
     /// How many days from `currentWeekStartDate` are loaded: one for a day,
     /// seven for a week, a month's grid for a month.
     private var loadedDayCount = 1
+    /// The span whose events are in `events` now: set once a fetch lands.
+    private var fetchedRange: (start: Date, end: Date)?
     @Published var events: [EventModel] = []
     @Published var allCalendars: [CalendarModel] = []
     @Published var eventCalendars: [CalendarModel] = []
@@ -55,6 +57,10 @@ class CalendarManager: ObservableObject {
         /// Made on Google rather than in the Mac's calendar: how to take it
         /// back, and anything left to do once it can't be (a waiting delete).
         case google(undo: () async -> Bool, finish: (() async -> Void)?)
+        /// Hidden and deleted on Google at once. `sent` hands back how to put
+        /// it back there, or nil if Google didn't take it, and then the Mac
+        /// deletes it when the window closes, as for `deleted`.
+        case deletedOnGoogle(PendingDeletion, sent: Task<(() async -> Bool)?, Never>, onUndo: () -> Void)
         /// Saved together, so undone together.
         indirect case both(Change, Change)
     }
@@ -70,6 +76,11 @@ class CalendarManager: ObservableObject {
     private var hiddenDeletions: [PendingDeletion] = []
     /// What each waiting delete took off the screen, by its token.
     private var hiddenEvents: [UUID: [EventModel]] = [:]
+    /// Deleted on Google: off the timeline until the Mac's own sync takes
+    /// its copy out.
+    private var goneOnGoogle: [PendingDeletion] = []
+    /// Deletes Google didn't take, by token: the Mac carries them out instead.
+    private var notOnGoogle: Set<UUID> = []
     private var problemReset: Task<Void, Never>?
     private var terminateObserver: NSObjectProtocol?
     private static let problemDisplay: Duration = .seconds(3)
@@ -421,13 +432,39 @@ class CalendarManager: ObservableObject {
         // Checked now, so a read-only calendar still says so on the spot
         // rather than the event quietly coming back eight seconds later.
         guard calendarService.canEdit(id: event.id, originalStart: event.start) else { return false }
+        remember(.deleted(hide(event, scope: scope)), message: Self.deleteMessage(event, scope: scope))
+        return true
+    }
+
+    /// Like `deleteEvent`, but `send` deletes it on Google at once and hands
+    /// back how to put it back. If Google doesn't take it, the Mac deletes it
+    /// when the tab closes, as `deleteEvent` does. `onUndo` runs as an undo
+    /// brings it back.
+    func deleteEvent(_ event: EventModel, scope: EventScope,
+                     viaGoogle send: @escaping () async -> (() async -> Bool)?,
+                     onUndo: @escaping () -> Void) -> Bool {
+        guard calendarService.canEdit(id: event.id, originalStart: event.start) else { return false }
+        let pending = hide(event, scope: scope)
+        let sent = Task { await send() }
+        Task {
+            if await sent.value == nil { notOnGoogle.insert(pending.token) }
+        }
+        remember(.deletedOnGoogle(pending, sent: sent, onUndo: onUndo), message: Self.deleteMessage(event, scope: scope))
+        return true
+    }
+
+    /// Takes the occurrences a delete covers off the timeline.
+    private func hide(_ event: EventModel, scope: EventScope) -> PendingDeletion {
         let pending = PendingDeletion(token: UUID(), id: event.id, originalStart: event.start, scope: scope)
         hiddenDeletions.append(pending)
         // Kept so an undo can put them back on screen at once.
         hiddenEvents[pending.token] = events.filter { pending.covers(id: $0.id, start: $0.start) }
-        remember(.deleted(pending), message: "Deleted \(event.title)\(Self.scopeNote(scope, repeats: event.hasRecurrenceRules))")
         events = visible(events)
-        return true
+        return pending
+    }
+
+    private static func deleteMessage(_ event: EventModel, scope: EventScope) -> String {
+        "Deleted \(event.title)\(scopeNote(scope, repeats: event.hasRecurrenceRules))"
     }
 
     /// " · this event", " · this and following", " · all events"; nothing for a one-off.
@@ -477,6 +514,17 @@ class CalendarManager: ObservableObject {
             Task {
                 if !(await undo()) { showProblem(Self.undoFailedMessage) }
             }
+        case .deletedOnGoogle(let pending, let sent, let onUndo):
+            let restore = await sent.value
+            notOnGoogle.remove(pending.token)
+            await undo(.deleted(pending))
+            onUndo()
+            if let restore, !(await restore()) {
+                // Still deleted on Google: hidden again until the Mac's copy goes.
+                goneOnGoogle.append(pending)
+                events = visible(events)
+                showProblem(Self.undoFailedMessage)
+            }
         case .both(let first, let second):
             await undo(second)
             await undo(first)
@@ -496,10 +544,27 @@ class CalendarManager: ObservableObject {
     /// closing the notch) or Chora quits.
     func closeUndoWindow() {
         let changes = undoStack.flatMap { Self.parts(of: $0.change) }
+        let viaGoogle = changes.compactMap { change -> (PendingDeletion, Task<(() async -> Bool)?, Never>)? in
+            if case .deletedOnGoogle(let deletion, let sent, _) = change { return (deletion, sent) }
+            return nil
+        }
+        // Ones Google didn't take are deleted on the Mac, like the rest.
         let pending = changes.compactMap { change -> PendingDeletion? in
             if case .deleted(let deletion) = change { return deletion }
             return nil
+        } + viaGoogle.map(\.0).filter { notOnGoogle.contains($0.token) }
+        // The others stay hidden until the Mac's copy goes; one Google is
+        // still answering is deleted on the Mac if Google turns it down.
+        for (deletion, sent) in viaGoogle where !notOnGoogle.contains(deletion.token) {
+            goneOnGoogle.append(deletion)
+            Task {
+                guard await sent.value == nil else { return }
+                goneOnGoogle.removeAll { $0.token == deletion.token }
+                _ = calendarService.deleteEventNow(id: deletion.id, originalStart: deletion.originalStart, scope: deletion.scope)
+                await updateEvents()
+            }
         }
+        notOnGoogle.removeAll()
         let finishes = changes.compactMap { change -> (() async -> Void)? in
             if case .google(_, let finish) = change { return finish }
             return nil
@@ -547,11 +612,13 @@ class CalendarManager: ObservableObject {
         }
     }
 
-    /// Everything except occurrences a waiting delete is about to take.
+    /// Everything except occurrences a waiting delete is about to take, and
+    /// ones deleted on Google the Mac still has.
     private func visible(_ list: [EventModel]) -> [EventModel] {
-        guard !hiddenDeletions.isEmpty else { return list }
+        let hidden = hiddenDeletions + goneOnGoogle
+        guard !hidden.isEmpty else { return list }
         return list.filter { event in
-            !hiddenDeletions.contains { $0.covers(id: event.id, start: event.start) }
+            !hidden.contains { $0.covers(id: event.id, start: event.start) }
         }
     }
 
@@ -584,6 +651,12 @@ class CalendarManager: ObservableObject {
         return visible(await calendarService.events(from: from, to: to, calendars: selectedCalendars.map(\.id)))
     }
 
+    /// Whether `days` are all loaded already, so they can show at once.
+    func hasLoaded(_ days: [Date]) -> Bool {
+        guard let fetchedRange else { return false }
+        return CalendarGrid.covers(days, from: fetchedRange.start, to: fetchedRange.end)
+    }
+
     private var loadedEnd: Date {
         Calendar.current.date(byAdding: .day, value: loadedDayCount, to: currentWeekStartDate)!
     }
@@ -598,15 +671,17 @@ class CalendarManager: ObservableObject {
             await reloadCalendarAndReminderLists()
         }
         let calendarIDs = selectedCalendars.map { $0.id }
-        let eventsResult = await calendarService.events(
-            from: currentWeekStartDate,
-            to: loadedEnd,
-            calendars: calendarIDs
-        )
+        let (start, end) = (currentWeekStartDate, loadedEnd)
+        let eventsResult = await calendarService.events(from: start, to: end, calendars: calendarIDs)
+        // A newer range was asked for while this was out: its own fetch lands.
+        guard start == currentWeekStartDate, end == loadedEnd else { return }
+        // The Mac's own sync has taken these out: nothing left to hide.
+        goneOnGoogle.removeAll { !calendarService.canEdit(id: $0.id, originalStart: $0.originalStart) }
         let shown = visible(eventsResult)
         if shown != events {
             events = shown
         }
+        fetchedRange = (start, end)
         checkWatchedMoves(against: eventsResult)
     }
 
