@@ -3,33 +3,24 @@
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.11.2</title>
-            <pubDate>Sat, 05 Dec 2026 17:53:13 -0800</pubDate>
+            <title>0.11.3</title>
+            <pubDate>Sun, 06 Dec 2026 15:49:33 -0800</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1499</sparkle:version>
-            <sparkle:shortVersionString>0.11.2</sparkle:shortVersionString>
+            <sparkle:version>1503</sparkle:version>
+            <sparkle:shortVersionString>0.11.3</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <description><![CDATA[<h3>Added</h3>
 <ul>
-<li><strong>New events go straight to Google.</strong> With Google connected, an event made in the new-event card or the + bar shows on Google within a second, and it can be dragged, edited or deleted right away, before your Mac&#x27;s own sync catches up.</li>
-<li><strong>Pick how many days.</strong> Click 4 Days again to choose 2, 3, 4 or 5 days. Chora remembers your choice, and the arrows step by that many days.</li>
-<li><strong>&quot;Chora updated&quot; notice.</strong> After an update installs, the notch says which version you&#x27;re on. Chora also checks for updates every 10 minutes.</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li><strong>Deletes are instant on Google too</strong>, with Undo putting the event back everywhere.</li>
-<li><strong>Colors match Google Calendar.</strong> Events are filled with the same colors Google Calendar shows in dark mode, instead of a faint tint.</li>
-<li><strong>Switching views is instant.</strong> Chora keeps the month around the day you&#x27;re looking at loaded, so Day, 4 Days, Week and Month switch without a pause.</li>
-<li><strong>Tidier new-event card.</strong> The calendar and color sit next to the title, and Save is at the bottom.</li>
+<li><strong>Hide the notch for full-screen apps you choose.</strong> In Settings › General › Full screen, pick &quot;Hide for apps I choose&quot; and add your games or apps. While one of them is full screen, the notch stays shut and won&#x27;t open on hover, so the top of the screen belongs to the app. &quot;Hide for all apps&quot; and &quot;Hide for media app only&quot; now keep the notch shut the same way.</li>
+<li><strong>Quick switch for full-screen hiding.</strong> Turn it on or off from the menu bar menu (&quot;Hide Notch in Full Screen&quot;), or set a shortcut for it in Settings › Shortcuts.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li><strong>New events no longer vanish for a moment</strong> right after you add them.</li>
-<li><strong>Day names line up</strong> across the week header, whatever all-day events or tasks a day has.</li>
+<li><strong>No more &quot;Couldn&#x27;t save the move.&quot;</strong> Events on calendars you can&#x27;t edit, like holidays, Canvas or a shared view-only calendar, can&#x27;t be dragged, just like Google Calendar, and still open on click. An event just changed on your phone or the web can be moved right away, before your Mac syncs it.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.2/Chora.dmg" length="10430961" type="application/octet-stream" sparkle:edSignature="PG/gxGI3VrOhh9O366IrLG9hKVzy8tZAC04z5C82TKH/2x2lpjeEDDGvAYy+VhZ4OBh5L424VukUr+aZ8AuBBw=="/>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.3/Chora.dmg" length="10441328" type="application/octet-stream" sparkle:edSignature="9k4rQUotYgk/RxGpWMgZ4g1xpCUXOGAnIeXYxi4/NowiK+kwBz0UrfM4y9Iy5gEqJu5Dw+/NIoZsHiy5IrT8DA=="/>
         </item>
     </channel>
 </rss>
