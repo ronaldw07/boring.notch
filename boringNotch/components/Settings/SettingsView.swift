@@ -268,6 +268,8 @@ struct GeneralSettings: View {
 
             NotchBehaviour()
 
+            FullScreenSettings()
+
             gestureControls()
         }
         .toolbar {
@@ -610,7 +612,6 @@ struct Media: View {
     @Default(.waitInterval) var waitInterval
     @Default(.mediaController) var mediaController
     @ObservedObject var coordinator = BoringViewCoordinator.shared
-    @Default(.hideNotchOption) var hideNotchOption
     @Default(.enableSneakPeek) private var enableSneakPeek
     @Default(.sneakPeekStyles) var sneakPeekStyles
 
@@ -674,19 +675,6 @@ struct Media: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                }
-                Picker(
-                    selection: $hideNotchOption,
-                    label:
-                        HStack {
-                            Text("Full screen behavior")
-                            customBadge(text: "Beta")
-                        }
-                ) {
-                    Text("Hide for all apps").tag(HideNotchOption.always)
-                    Text("Hide for media app only").tag(
-                        HideNotchOption.nowPlayingOnly)
-                    Text("Never hide").tag(HideNotchOption.never)
                 }
             } header: {
                 Text("Media playback live activity")
@@ -1756,6 +1744,14 @@ struct Shortcuts: View {
             }
             Section {
                 KeyboardShortcuts.Recorder("Toggle Notch Open:", name: .toggleNotchOpen)
+            }
+            Section {
+                KeyboardShortcuts.Recorder("Hide Notch in Full Screen:", name: .toggleFullScreenHiding)
+            } footer: {
+                Text("Turns hiding in full-screen apps on or off, like the switch in the menu bar menu.")
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
             }
         }
         .accentColor(.effectiveAccent)

@@ -28,6 +28,7 @@ final class InstallUpdatesRightAway: NSObject, SPUUpdaterDelegate {
 struct DynamicNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Default(.menubarIcon) var showMenuBarIcon
+    @Default(.hideNotchOption) var hideNotchOption
     @Environment(\.openWindow) var openWindow
 
     let updaterController: SPUStandardUpdaterController
@@ -52,6 +53,11 @@ struct DynamicNotchApp: App {
             }
             .keyboardShortcut(KeyEquivalent(","), modifiers: .command)
             CheckForUpdatesView(updater: updaterController.updater)
+            Divider()
+            Toggle("Hide Notch in Full Screen", isOn: Binding(
+                get: { hideNotchOption != .never },
+                set: { FullScreenHiding.set($0) }
+            ))
             Divider()
             Button("Restart Chora") {
                 ApplicationRelauncher.restart()
@@ -460,6 +466,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     duration: 3.0
                 )
             }
+        }
+
+        KeyboardShortcuts.onKeyDown(for: .toggleFullScreenHiding) {
+            FullScreenHiding.toggle()
         }
 
         KeyboardShortcuts.onKeyDown(for: .toggleNotchOpen) { [weak self] in

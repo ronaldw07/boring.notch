@@ -34,6 +34,8 @@ enum CalendarSelectionState: Codable, Defaults.Serializable {
 enum HideNotchOption: String, Defaults.Serializable {
     case always
     case nowPlayingOnly
+    /// Only for the apps in `fullScreenHiddenApps`.
+    case chosenApps
     case never
 }
 
@@ -197,6 +199,11 @@ extension Defaults.Keys {
     
     // MARK: Fullscreen Media Detection
     static let hideNotchOption = Key<HideNotchOption>("hideNotchOption", default: .nowPlayingOnly)
+    /// Bundle ids of the apps the notch turns off for in full screen, with
+    /// "Hide for apps I choose".
+    static let fullScreenHiddenApps = Key<[String]>("fullScreenHiddenApps", default: [])
+    /// The hide choice the quick switch turns back on after "Never hide".
+    static let lastHideNotchOption = Key<HideNotchOption>("lastHideNotchOption", default: .always)
     
     // MARK: Media Controller
     static let mediaController = Key<MediaControllerType>("mediaController", default: defaultMediaController)

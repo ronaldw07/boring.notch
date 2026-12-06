@@ -187,6 +187,7 @@ struct ContentView: View {
                         if onRight != cursorOnRight { cursorOnRight = onRight }
                     }
                     .onTapGesture {
+                        guard !isOffForFullScreen else { return }
                         doOpenFromPointer()
                     }
                     .conditionalModifier(Defaults[.enableGestures]) { view in
@@ -846,8 +847,16 @@ struct ContentView: View {
 
     // MARK: - Hover Management
 
+    /// An app is full screen here and "Full screen behavior" hides the notch
+    /// for it: the closed notch stays shut, so the top of the screen belongs
+    /// to the app.
+    private var isOffForFullScreen: Bool {
+        vm.hideOnClosed && vm.notchState == .closed
+    }
+
     private func handleHover(_ hovering: Bool) {
         if coordinator.firstLaunch { return }
+        if hovering && isOffForFullScreen { return }
         hoverTask?.cancel()
         
         if hovering {
@@ -928,7 +937,7 @@ struct ContentView: View {
     // MARK: - Gesture Handling
 
     private func handleDownGesture(translation: CGFloat, phase: NSEvent.Phase) {
-        guard vm.notchState == .closed else { return }
+        guard vm.notchState == .closed, !isOffForFullScreen else { return }
 
         if phase == .ended {
             withAnimation(animationSpring) { gestureProgress = .zero }
