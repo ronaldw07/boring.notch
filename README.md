@@ -40,7 +40,7 @@ action, without opening anything.
 
 - **Volume, per app.** A master slider plus one for each app. Turn a call
   down without touching your music.
-- **A calendar you can edit.** See one day, 4 days, a week or a month,
+- **A calendar you can edit.** See one day, 2 to 5 days, a week or a month,
   with the weather for each. Drag events to move them, pull the bottom edge
   to change the time, drag the notch taller to see more, and undo any
   change, including ones sent to Google (⌘Z works too). Drag on an empty spot to create an event, or type
@@ -53,8 +53,8 @@ action, without opening anything.
   time. Events come from the Mac's
   own accounts (Google, iCloud, Outlook), so nobody signs in to see them,
   and the Google extras are one Sign in with Google click: with it, changes
-  from your phone show within seconds, moves reach Google in about a second,
-  and each calendar keeps its Google color.
+  from your phone show within seconds, new events, moves and deletes reach
+  Google in about a second, and events keep Google Calendar's colors.
 - **Timers that keep up.** Run up to 5 countdowns at once, each in its
   own list with its time left, lengths down to the second, recent lengths
   one tap away, and undo after an accidental cancel. The stopwatch keeps
@@ -70,7 +70,7 @@ action, without opening anything.
 
 ## How it's built and shipped
 
-- **Small releases, often.** 31 versions since September 2026, each with a
+- **Small releases, often.** 32 versions since September 2026, each with a
   plain-language entry in the [changelog](./CHANGELOG.md) that doubles as the
   in-app update note and the website's "What's new".
 - **Updates install themselves.** Signed releases go out through an in-app

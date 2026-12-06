@@ -11,6 +11,26 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.2 — 2026-12-05
+
+### Added
+
+- **New events go straight to Google.** With Google connected, an event made in the new-event card or the + bar shows on Google within a second, and it can be dragged, edited or deleted right away, before your Mac's own sync catches up.
+- **Pick how many days.** Click 4 Days again to choose 2, 3, 4 or 5 days. Chora remembers your choice, and the arrows step by that many days.
+- **"Chora updated" notice.** After an update installs, the notch says which version you're on. Chora also checks for updates every 10 minutes.
+
+### Changed
+
+- **Deletes are instant on Google too**, with Undo putting the event back everywhere.
+- **Colors match Google Calendar.** Events are filled with the same colors Google Calendar shows in dark mode, instead of a faint tint.
+- **Switching views is instant.** Chora keeps the month around the day you're looking at loaded, so Day, 4 Days, Week and Month switch without a pause.
+- **Tidier new-event card.** The calendar and color sit next to the title, and Save is at the bottom.
+
+### Fixed
+
+- **New events no longer vanish for a moment** right after you add them.
+- **Day names line up** across the week header, whatever all-day events or tasks a day has.
+
 ## 0.11.1 — 2026-12-04
 
 ### Changed
