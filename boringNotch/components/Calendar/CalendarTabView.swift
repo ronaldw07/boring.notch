@@ -192,6 +192,8 @@ struct CalendarTabView: View {
     }
     @AppStorage("calendarVerticalView") private var isVertical = false
     @AppStorage("calendarSpan") private var span: CalendarSpan = .day
+    /// How many days the few-days view shows, 2 to 5.
+    @AppStorage("calendarFewDays") private var storedFewDays = CalendarGrid.fourDays
     @ObservedObject private var weather = WeatherManager.shared
     @ObservedObject private var googleCalendar = GoogleCalendarManager.shared
     /// How far the timeline is scrolled along its time axis.
@@ -483,7 +485,7 @@ struct CalendarTabView: View {
 
     /// One column for the day, four or seven for the multi-day views.
     private var columnDays: [Date] {
-        span.isMultiDay ? CalendarGrid.days(for: span, around: day) : [day]
+        span.isMultiDay ? CalendarGrid.days(for: span, around: day, fewDays: fewDays) : [day]
     }
 
     /// Whether today is on screen, so the Today button can hide.
@@ -514,7 +516,8 @@ struct CalendarTabView: View {
         let calendars = Dictionary(calendarManager.shownCalendars.map { ($0.id, $0) }) { first, _ in first }
         let shown = googleCalendar.remoteEvents.isEmpty
             ? fromMac
-            : GoogleCalendarFormat.merged(fromMac, with: googleCalendar.remoteEvents, calendars: calendars)
+            : GoogleCalendarFormat.merged(fromMac, with: googleCalendar.remoteEvents, calendars: calendars,
+                                          readRange: googleCalendar.remoteRange)
         let colored = shown.map { event in
             if let uid = event.externalID,
                let color = colors[GoogleCalendarFormat.key(uid: uid, start: event.start)] {
@@ -523,14 +526,19 @@ struct CalendarTabView: View {
             if let color = calendarColors[event.calendar.id] { return event.recolored(color) }
             return event
         }
+        let shownNow = GoogleCalendarFormat.without(googleCalendar.hiddenEvents, in: colored)
         // After coloring: Google's colors are keyed by the time it still has.
-        return GoogleCalendarFormat.holding(heldMoves, in: colored)
+        let held = GoogleCalendarFormat.holding(heldMoves, in: shownNow)
+        // A month is loaded around the day; only the days on screen show.
+        return CalendarGrid.events(during: CalendarGrid.days(for: span, around: day, fewDays: fewDays), from: held)
     }
 
-    /// Fetches the Google event colors for the days now showing. In the
-    /// background: the switch doesn't wait on the network.
-    private func loadColors(for shown: [Date]) {
-        guard googleCalendar.isAvailable, let first = shown.first, let last = shown.last,
+    /// Reads Google for the month around the days now showing, so a switch
+    /// or a step finds Google's events there already. In the background:
+    /// the switch doesn't wait on the network.
+    private func loadColors(for shown: [Date], around date: Date) {
+        let window = CalendarGrid.loadWindow(for: shown, around: date)
+        guard googleCalendar.isAvailable, let first = window.first, let last = window.last,
               let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return }
         Task { await googleCalendar.loadColors(from: first, to: end, calendars: calendarManager.shownCalendars) }
     }
@@ -952,20 +960,78 @@ struct CalendarTabView: View {
     private var spanPicker: some View {
         HStack(spacing: 0) {
             ForEach(CalendarSpan.allCases, id: \.self) { option in
-                Button { setSpan(option) } label: {
-                    Text(option.label)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(span == option ? .white : .gray)
-                        .padding(.horizontal, 7)
-                        .frame(height: 18)
-                        .background(Capsule().fill(span == option ? Color(nsColor: .secondarySystemFill) : .clear))
-                        .contentShape(Capsule())
+                // Picked already, the few-days button opens its day counts.
+                if option == .fourDays && span == .fourDays {
+                    Menu {
+                        ForEach(CalendarGrid.fewDaysChoices, id: \.self) { count in
+                            Button {
+                                setFewDays(count)
+                            } label: {
+                                if count == fewDays {
+                                    Label("\(count) Days", systemImage: "checkmark")
+                                } else {
+                                    Text("\(count) Days")
+                                }
+                            }
+                        }
+                    } label: {
+                        spanLabel(option, showsChoices: true)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                } else {
+                    Button { setSpan(option) } label: { spanLabel(option, showsChoices: false) }
+                        .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(2)
         .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
+    }
+
+    private func spanLabel(_ option: CalendarSpan, showsChoices: Bool) -> some View {
+        HStack(spacing: 3) {
+            Text(option == .fourDays ? "\(fewDays) Days" : option.label)
+            if showsChoices {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 6, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(span == option ? .white : .gray)
+        .padding(.horizontal, 7)
+        .frame(height: 18)
+        .background(Capsule().fill(span == option ? Color(nsColor: .secondarySystemFill) : .clear))
+        .contentShape(Capsule())
+    }
+
+    /// The few-days view's day count, kept to the counts it offers.
+    private var fewDays: Int {
+        CalendarGrid.fewDaysChoices.contains(storedFewDays) ? storedFewDays : CalendarGrid.fourDays
+    }
+
+    /// Shows `count` days from the same first day, at once when they're
+    /// loaded already (they are, unless the month is still loading).
+    private func setFewDays(_ count: Int) {
+        guard count != fewDays else { return }
+        let shown = CalendarGrid.days(for: .fourDays, around: day, fewDays: count)
+        let target = day
+        let apply = {
+            withAnimation(Self.daySwitch) { storedFewDays = count }
+            loadColors(for: shown, around: target)
+        }
+        if calendarManager.hasLoaded(shown) {
+            apply()
+            return
+        }
+        Task {
+            await loadWindow(for: shown, around: target)
+            guard day == target, span == .fourDays else { return }
+            apply()
+        }
     }
 
     /// Like `show`: loads the new span's events first, then crossfades to
@@ -978,28 +1044,47 @@ struct CalendarTabView: View {
         activeDrag = nil
         creating = nil
         newRange = nil
+        let shown = CalendarGrid.days(for: option, around: target, fewDays: fewDays)
+        // Already loaded: switch now, and refresh the month behind it.
+        if calendarManager.hasLoaded(shown) {
+            requestedSpan = nil
+            requestedDay = nil
+            switchSpan(to: option, day: target, shown: shown, thenOpen: event)
+            Task { await loadWindow(for: shown, around: target) }
+            return
+        }
         requestedSpan = option
         requestedDay = target
-        let shown = CalendarGrid.days(for: option, around: target)
         Task {
-            await calendarManager.load(from: shown.first ?? target, days: shown.count)
+            await loadWindow(for: shown, around: target)
             // A later click has taken over; its own load will finish.
             guard requestedSpan == option, requestedDay == target else { return }
             requestedSpan = nil
             requestedDay = nil
-            // Day → Week → Month drifts in from the right; back, from the left.
-            let order = CalendarSpan.allCases
-            dayDirection = (order.firstIndex(of: option) ?? 0) > (order.firstIndex(of: span) ?? 0) ? 1 : -1
-            // The new layout measures itself as it appears, then scrolls to now.
-            viewportSize = .zero
-            withAnimation(Self.daySwitch) {
-                span = option
-                day = target
-            }
-            restoreSize()
-            loadColors(for: shown)
-            if let event { selectLoaded(event) }
+            switchSpan(to: option, day: target, shown: shown, thenOpen: event)
         }
+    }
+
+    private func switchSpan(to option: CalendarSpan, day target: Date, shown: [Date], thenOpen event: EventModel?) {
+        // Day → Week → Month drifts in from the right; back, from the left.
+        let order = CalendarSpan.allCases
+        dayDirection = (order.firstIndex(of: option) ?? 0) > (order.firstIndex(of: span) ?? 0) ? 1 : -1
+        // The new layout measures itself as it appears, then scrolls to now.
+        viewportSize = .zero
+        withAnimation(Self.daySwitch) {
+            span = option
+            day = target
+        }
+        restoreSize()
+        loadColors(for: shown, around: target)
+        if let event { selectLoaded(event) }
+    }
+
+    /// Loads the month around `date` from the Mac's calendars, with the
+    /// shown days, so the next switch or step can show at once.
+    private func loadWindow(for shown: [Date], around date: Date) async {
+        let window = CalendarGrid.loadWindow(for: shown, around: date)
+        await calendarManager.load(from: window.first ?? date, days: window.count)
     }
 
     /// The loaded copy of an event, in its box.
@@ -1016,7 +1101,9 @@ struct CalendarTabView: View {
     /// Each day of the week: its name and date (click to open it), its
     /// weather, and its first all-day event.
     private var weekHeaderRow: some View {
-        HStack(spacing: 0) {
+        // Top-aligned, like Google Calendar: every day's name sits on one
+        // line, whatever all-day events or tasks hang under it.
+        HStack(alignment: .top, spacing: 0) {
             Color.clear.frame(width: Self.gutterWidth)
             ForEach(columnDays, id: \.self) { columnDay in
                 weekHeaderCell(columnDay)
@@ -1047,27 +1134,34 @@ struct CalendarTabView: View {
             }
             .buttonStyle(.plain)
             .help("Open \(columnDay.formatted(date: .complete, time: .omitted))")
-            if let dayWeather = weather.forecast?.days[columnDay] {
-                HStack(spacing: 3) {
-                    Image(systemName: dayWeather.symbol)
-                        .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 10))
-                    Text("\(dayWeather.high)°/\(dayWeather.low)°")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.75))
-                        .monospacedDigit()
+            // Its room is kept on days past the forecast too, so the
+            // all-day events below line up across the week.
+            Group {
+                if let dayWeather = weather.forecast?.days[columnDay] {
+                    HStack(spacing: 3) {
+                        Image(systemName: dayWeather.symbol)
+                            .symbolRenderingMode(.multicolor)
+                            .font(.system(size: 10))
+                        Text("\(dayWeather.high)°/\(dayWeather.low)°")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .monospacedDigit()
+                    }
+                    .lineLimit(1)
+                } else {
+                    Color.clear
                 }
-                .lineLimit(1)
             }
+            .frame(height: Self.weekWeatherLineHeight)
             if let first = allDay.first {
-                let color = Color(nsColor: first.calendar.color)
+                let color = first.calendar.color.eventFill
                 Text(allDay.count > 1 ? "\(first.title) +\(allDay.count - 1)" : first.title)
                     .font(.system(size: 8, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(eventInk)
                     .lineLimit(1)
                     .padding(.horizontal, 4)
                     .frame(maxWidth: .infinity, minHeight: 13, maxHeight: 13)
-                    .background(RoundedRectangle(cornerRadius: 3).fill(color.opacity(0.3)))
+                    .background(RoundedRectangle(cornerRadius: 3).fill(color))
                     .padding(.horizontal, 2)
                     .onTapGesture { selectedEvent = first }
             }
@@ -1152,17 +1246,14 @@ struct CalendarTabView: View {
     private var allDayChips: some View {
         HStack(spacing: 4) {
             ForEach(allDayEvents.prefix(Self.maxAllDayChips)) { event in
-                let color = Color(nsColor: event.calendar.color)
-                HStack(spacing: 4) {
-                    Circle().fill(color).frame(width: 6, height: 6)
-                    Text(event.title)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                }
+                let color = event.calendar.color.eventFill
+                Text(event.title)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(eventInk)
+                    .lineLimit(1)
                 .padding(.horizontal, 7)
                 .frame(maxWidth: 130, minHeight: 18, maxHeight: 18)
-                .background(Capsule().fill(color.opacity(0.22)))
+                .background(Capsule().fill(color))
                 .onTapGesture { selectedEvent = event }
             }
             if allDayEvents.count > Self.maxAllDayChips {
@@ -1246,7 +1337,7 @@ struct CalendarTabView: View {
                     day: day,
                     calendarTitle: calendarManager.newEventCalendarTitle,
                     onAdd: { result in
-                        let added = await calendarManager.createEvent(title: result.title, start: result.start, end: result.end)
+                        let added = await addTyped(title: result.title, start: result.start, end: result.end)
                         if added { show(Calendar.current.startOfDay(for: result.start)) }
                         return added
                     },
@@ -1501,6 +1592,7 @@ struct CalendarTabView: View {
         Self.baseWeekHeaderHeight + (googleTasks.isSignedIn ? Self.weekTaskLineHeight : 0)
     }
     private static let weekHeaderSpacing: CGFloat = 4
+    private static let weekWeatherLineHeight: CGFloat = 13
 
     /// The week's columns give up the room its header row takes, so the
     /// week ends where the day does, inside the notch.
@@ -1693,25 +1785,37 @@ struct CalendarTabView: View {
 
     /// From the day already asked for, so quick clicks each count.
     private func step(by count: Int) {
-        show(CalendarGrid.step(requestedDay ?? day, by: count, span: span))
+        show(CalendarGrid.step(requestedDay ?? day, by: count, span: span, fewDays: fewDays))
     }
 
     /// Loads the events first, then swaps day and events in together. The
     /// week and month load every day they show.
     private func show(_ newDay: Date, thenOpen event: EventModel? = nil) {
         dayDirection = newDay < (requestedDay ?? day) ? -1 : 1
+        let shown = CalendarGrid.days(for: span, around: newDay, fewDays: fewDays)
+        // Already loaded: show it now, and refresh the month behind it.
+        if calendarManager.hasLoaded(shown) {
+            requestedDay = nil
+            requestedSpan = nil
+            showLoaded(newDay, shown: shown, thenOpen: event)
+            Task { await loadWindow(for: shown, around: newDay) }
+            return
+        }
         requestedDay = newDay
-        let shown = CalendarGrid.days(for: span, around: newDay)
         Task {
-            await calendarManager.load(from: shown.first ?? newDay, days: shown.count)
+            await loadWindow(for: shown, around: newDay)
             // A later click has taken over; its own load will finish.
             guard requestedDay == newDay else { return }
             requestedDay = nil
-            withAnimation(Self.daySwitch) { day = newDay }
-            scrollToDefault()
-            loadColors(for: shown)
-            if let event { selectLoaded(event) }
+            showLoaded(newDay, shown: shown, thenOpen: event)
         }
+    }
+
+    private func showLoaded(_ newDay: Date, shown: [Date], thenOpen event: EventModel?) {
+        withAnimation(Self.daySwitch) { day = newDay }
+        scrollToDefault()
+        loadColors(for: shown, around: newDay)
+        if let event { selectLoaded(event) }
     }
 
     private func setViewportSize(_ size: CGSize) {
@@ -1803,10 +1907,8 @@ struct CalendarTabView: View {
             current.moved = true
             activeDrag = current
         }
-        // Reminders and the like can be clicked but not rescheduled here, nor
-        // events only Google has so far.
-        guard current.item.event.type.isEvent,
-              !current.item.event.id.hasPrefix(GoogleCalendarFormat.googleOnlyPrefix) else { return }
+        // Reminders and the like can be clicked but not rescheduled here.
+        guard current.item.event.type.isEvent else { return }
 
         let span = DayTimelineLayout.adjusted(
             start: current.item.start,
@@ -1863,6 +1965,10 @@ struct CalendarTabView: View {
         heldMoves.removeAll { $0.id == hold.id && $0.start == hold.from }
         heldMoves.append(hold)
         preview = nil
+        if Self.isGoogleOnly(move.event) {
+            commitOnGoogle(move, hold: hold)
+            return
+        }
         let push = MovePush()
         Task {
             defer { heldMoves.removeAll { $0.token == hold.token } }
@@ -2051,10 +2157,17 @@ struct CalendarTabView: View {
                     defaultCalendarID: calendarManager.newEventCalendarID,
                     canInvite: googleCalendar.isAvailable,
                     onSave: { details in
-                        if !details.guests.isEmpty || details.addsMeet || details.color != nil {
-                            return await createOnGoogle(details,
-                                                        start: columnDay(range.dayIndex).addingTimeInterval(range.start),
-                                                        end: columnDay(range.dayIndex).addingTimeInterval(range.end))
+                        // Straight to Google when it's a Google calendar, so it's
+                        // there at once; the Mac's own calendar otherwise, or if
+                        // Google can't be reached.
+                        let needsGoogle = !details.guests.isEmpty || details.addsMeet || details.color != nil
+                        if needsGoogle || googleCalendar.isAvailable {
+                            if await createOnGoogle(details,
+                                                    start: columnDay(range.dayIndex).addingTimeInterval(range.start),
+                                                    end: columnDay(range.dayIndex).addingTimeInterval(range.end)) {
+                                return true
+                            }
+                            if needsGoogle { return false }
                         }
                         return await calendarManager.createEvent(
                             title: details.title,
@@ -2129,7 +2242,11 @@ struct CalendarTabView: View {
                     },
                     onClose: { selectedEvent = nil },
                     onOpen: { open(event) },
-                    onDelete: { scope in await calendarManager.deleteEvent(event, scope: scope) },
+                    onDelete: { scope in
+                        if Self.isGoogleOnly(event) { return deleteOnGoogle(event) }
+                        if await deletesOnGoogle(event, scope: scope) { return deleteViaGoogle(event, scope: scope) }
+                        return await calendarManager.deleteEvent(event, scope: scope)
+                    },
                     onEdit: { edit, scope, pick in
                         await saveEdit(event, edit: edit, scope: scope, pick: pick)
                     },
@@ -2215,6 +2332,7 @@ struct CalendarTabView: View {
     /// One Undo takes back both.
     private func saveEdit(_ event: EventModel, edit: EventEdit, scope: EventScope,
                           pick: EventDetailsCard.ColorPick?) async -> Bool {
+        if Self.isGoogleOnly(event) { return await saveGoogleOnlyEdit(event, edit: edit, pick: pick) }
         let previous = googleColor(of: event)
         let isMoved = edit.calendarID != nil && edit.calendarID != event.calendar.id
         let isEdited = edit != EventEdit(event)
@@ -2247,8 +2365,8 @@ struct CalendarTabView: View {
         googleCalendar.isAvailable && event.externalID != nil
     }
 
-    /// Guests, Meet links and colors go through Google; the Mac's calendar picks
-    /// the event up on its next sync.
+    /// Made on Google, where it shows at once; the Mac's calendar picks the
+    /// event up on its next sync. False when the calendar isn't on Google.
     private func createOnGoogle(_ details: NewEventCard.Details, start: Date, end: Date) async -> Bool {
         guard let model = calendarManager.editableEventCalendars.first(where: { $0.id == details.calendarID }),
               let googleID = await googleCalendar.googleCalendarID(for: model) else { return false }
@@ -2257,9 +2375,136 @@ struct CalendarTabView: View {
             location: details.location, notes: details.notes, guests: details.guests, addsMeet: details.addsMeet,
             repeats: details.repeats, reminderMinutes: details.reminderMinutes, color: details.color
         )
-        guard let eventID = await googleCalendar.create(in: googleID, body: body, addsMeet: details.addsMeet) else { return false }
+        guard let eventID = await googleCalendar.create(in: googleID, body: body, addsMeet: details.addsMeet,
+                                                        shownIn: model.id) else { return false }
         calendarManager.rememberGoogleChange("Added \(details.title)") {
-            await googleCalendar.delete(eventID: eventID, in: googleID)
+            guard await googleCalendar.delete(eventID: eventID, in: googleID) else { return false }
+            googleCalendar.forget(eventID: eventID)
+            return true
+        }
+        return true
+    }
+
+    /// A typed event: on Google when the calendar new events go to is there,
+    /// else in the Mac's calendar.
+    private func addTyped(title: String, start: Date, end: Date) async -> Bool {
+        if googleCalendar.isAvailable {
+            let details = NewEventCard.Details(
+                title: title, calendarID: calendarManager.newEventCalendarID, location: "", notes: "",
+                repeats: .never, reminderMinutes: nil, guests: [], addsMeet: false, color: nil
+            )
+            if await createOnGoogle(details, start: start, end: end) { return true }
+        }
+        return await calendarManager.createEvent(title: title, start: start, end: end)
+    }
+
+    // MARK: Events only Google has so far
+
+    /// Made on Google (or elsewhere) and not on the Mac yet. Changes to it go
+    /// straight to Google; the Mac's copy arrives with the change.
+    private static func isGoogleOnly(_ event: EventModel) -> Bool {
+        GoogleCalendarFormat.googleOnlyID(event.id) != nil
+    }
+
+    private func commitOnGoogle(_ move: PendingMove, hold: HeldMove) {
+        Task {
+            defer { heldMoves.removeAll { $0.token == hold.token } }
+            guard await googleCalendar.pushMove(of: move.event, to: move.start, end: move.end,
+                                                among: calendarManager.events) == .saved else {
+                calendarManager.showProblem(Self.googleMoveFailed)
+                return
+            }
+            let moved = move.event.moved(to: move.start, end: move.end)
+            calendarManager.rememberGoogleChange(CalendarManager.describeMove(
+                from: (move.event.start, move.event.end), to: (move.start, move.end))) {
+                await googleCalendar.pushMove(of: moved, to: move.event.start, end: move.event.end,
+                                              among: calendarManager.events) == .saved
+            }
+            // Held until the live read has the new time.
+            try? await Task.sleep(for: Self.googleOnlyMoveHold)
+        }
+    }
+
+    private static let googleOnlyMoveHold: Duration = .seconds(5)
+    private static let stillSyncing = "Still syncing, try again in a minute"
+
+    /// Hidden and deleted on Google at once; undo brings back the same event.
+    private func deleteOnGoogle(_ event: EventModel) -> Bool {
+        guard let gone = HiddenGoogleEvent(deleting: event, wholeSeries: false) else { return false }
+        googleCalendar.hide(gone)
+        let sent = Task { await googleCalendar.deleteNow(event, wholeSeries: false) }
+        calendarManager.rememberGoogleChange("Deleted \(event.title)") {
+            let restore = await sent.value
+            googleCalendar.unhide(gone)
+            return await restore?() ?? true
+        }
+        Task {
+            guard await sent.value == nil else { return }
+            googleCalendar.unhide(gone)
+            calendarManager.showProblem(Self.deleteFailed)
+        }
+        return true
+    }
+
+    /// Whether a delete of a Mac event goes straight to Google: one in a
+    /// Google calendar that isn't someone else's invite. "This and
+    /// following" stays with the Mac: Google can't take that back as one.
+    private func deletesOnGoogle(_ event: EventModel, scope: EventScope) async -> Bool {
+        guard hasGoogle(event), scope != .thisAndFollowing,
+              !event.isMeeting || event.participants.contains(where: { $0.isCurrentUser && $0.isOrganizer })
+        else { return false }
+        return await googleCalendar.googleCalendarID(for: event.calendar) != nil
+    }
+
+    /// Off screen at once and deleted on Google; the Mac's copy goes with its
+    /// next sync. If Google won't, the Mac deletes it as before.
+    private func deleteViaGoogle(_ event: EventModel, scope: EventScope) -> Bool {
+        let wholeSeries = scope == .allEvents && event.hasRecurrenceRules
+        guard let gone = HiddenGoogleEvent(deleting: event, wholeSeries: wholeSeries) else { return false }
+        googleCalendar.hide(gone)
+        let deleted = calendarManager.deleteEvent(
+            event, scope: scope,
+            viaGoogle: { await googleCalendar.deleteNow(event, wholeSeries: wholeSeries) },
+            onUndo: { googleCalendar.unhide(gone) }
+        )
+        if !deleted { googleCalendar.unhide(gone) }
+        return deleted
+    }
+
+    private static let deleteFailed = "Couldn't delete it on Google"
+
+    /// Title, place, notes, times and color go to Google. Another calendar
+    /// waits for the Mac's copy, which arrives within about a minute.
+    private func saveGoogleOnlyEdit(_ event: EventModel, edit: EventEdit,
+                                    pick: EventDetailsCard.ColorPick?) async -> Bool {
+        guard edit.calendarID == nil || edit.calendarID == event.calendar.id else {
+            calendarManager.showProblem(Self.stillSyncing)
+            return false
+        }
+        var before = EventEdit(event)
+        before.calendarID = nil
+        var after = edit
+        after.calendarID = nil
+        if after != before {
+            // Google's copy comes without its description: only a changed
+            // one is sent, so an untouched one isn't erased.
+            let sendsNotes = after.notes != before.notes
+            guard await googleCalendar.edit(event, to: after, sendsNotes: sendsNotes) else { return false }
+            calendarManager.rememberGoogleChange("Edited \(after.title)") {
+                await googleCalendar.edit(event, to: before, sendsNotes: sendsNotes)
+            }
+        }
+        if let pick, let uid = event.externalID {
+            let previous = googleColor(of: event)
+            calendarManager.rememberGoogleChange(Self.colorMessage(pick.color)) {
+                await googleCalendar.setColor(previous, uid: uid, start: after.start, in: event.calendar, waitsForSync: false)
+            }
+            Task {
+                if !(await googleCalendar.setColor(pick.color, uid: uid, start: after.start, in: event.calendar,
+                                                   waitsForSync: false)) {
+                    calendarManager.showProblem(Self.colorFailed)
+                }
+            }
         }
         return true
     }
@@ -2401,25 +2646,18 @@ private struct TimelineEventBlock: View {
     var isVertical = false
 
     var body: some View {
-        let color = Color(nsColor: event.calendar.color)
         HStack(alignment: isVertical ? .top : .center, spacing: 0) {
-            Rectangle()
-                .fill(color)
-                .frame(width: 3)
             content
-                .padding(.horizontal, 5)
+                .padding(.horizontal, 6)
                 .padding(.top, isVertical ? 1 : 0)
             Spacer(minLength: 0)
         }
+        // The whole span it covers, text at the top in the vertical view.
+        .frame(maxHeight: .infinity, alignment: isVertical ? .top : .center)
         // A grip on the end only: drag it to change the end time.
         .overlay(alignment: isVertical ? .bottom : .trailing) { if showsGrips { grip.padding(isVertical ? .bottom : .trailing, 2) } }
-        // Solid, so the hour lines behind don't show through the block.
-        .background {
-            ZStack {
-                Color.black
-                color.opacity(isCurrent ? 0.4 : 0.22)
-            }
-        }
+        // The calendar's full color, like Google Calendar.
+        .background(event.calendar.color.eventFill)
         .clipShape(RoundedRectangle(cornerRadius: 5))
         .overlay(
             RoundedRectangle(cornerRadius: 5)
@@ -2429,7 +2667,7 @@ private struct TimelineEventBlock: View {
 
     private var grip: some View {
         Capsule()
-            .fill(.white.opacity(0.35))
+            .fill(ink.opacity(0.35))
             .frame(width: isVertical ? 10 : 2.5, height: isVertical ? 2.5 : 10)
     }
 
@@ -2442,7 +2680,7 @@ private struct TimelineEventBlock: View {
                 if let location = event.location, !location.isEmpty {
                     Text(location)
                         .font(.system(size: 9))
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(ink.opacity(0.75))
                         .lineLimit(1)
                 }
             }
@@ -2457,9 +2695,11 @@ private struct TimelineEventBlock: View {
     private var title: some View {
         Text(event.title)
             .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(ink)
             .lineLimit(1)
     }
+
+    private var ink: Color { eventInk }
 
     private var timeText: String {
         guard let (start, end) = previewRange else {
@@ -2471,7 +2711,7 @@ private struct TimelineEventBlock: View {
     private var time: some View {
         Text(timeText)
             .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(.white.opacity(0.6))
+            .foregroundStyle(ink.opacity(0.8))
             .lineLimit(1)
     }
 }
@@ -2718,3 +2958,11 @@ private struct TabWatchers: ViewModifier {
             }
     }
 }
+
+private extension NSColor {
+    /// This color as Google Calendar's dark theme shows an event in it.
+    var eventFill: Color { Color(nsColor: GoogleCalendarColor.darkTheme(self)) }
+}
+
+/// Event text, as in Google Calendar's dark theme.
+private let eventInk = Color(nsColor: GoogleCalendarColor.darkThemeText)
