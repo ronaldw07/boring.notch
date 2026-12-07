@@ -909,6 +909,7 @@ struct CalendarTabView: View {
                 .background(Circle().fill(Color(nsColor: .secondarySystemFill)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Search events")
         .help("Search events")
     }
 
@@ -1184,6 +1185,7 @@ struct CalendarTabView: View {
                         .foregroundStyle(first.isCompleted ? .green : .gray)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(first.isCompleted ? "Mark not done" : "Mark done")
                 .help(first.isCompleted ? "Mark not done" : "Mark done")
                 Button { editingTask = first } label: {
                     Text(first.title)
@@ -1293,6 +1295,7 @@ struct CalendarTabView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
                 .help("Dismiss")
             }
             .padding(.leading, 10)
@@ -1323,6 +1326,7 @@ struct CalendarTabView: View {
                 .background(Circle().fill(Color(nsColor: .secondarySystemFill)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Add an event")
         .help("Add an event")
     }
 
@@ -1358,6 +1362,7 @@ struct CalendarTabView: View {
                 .background(Circle().fill(Color(nsColor: .secondarySystemFill)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(isVertical ? "Show the day across" : "Show the day down")
         .help(isVertical ? "Show the day across" : "Show the day down")
     }
 
@@ -1451,6 +1456,7 @@ struct CalendarTabView: View {
                                 .foregroundStyle(task.isCompleted ? .green : .gray)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(task.isCompleted ? "Mark not done" : "Mark done")
                         .help(task.isCompleted ? "Mark not done" : "Mark done")
                         Button { editingTask = task } label: {
                             Text(task.title)

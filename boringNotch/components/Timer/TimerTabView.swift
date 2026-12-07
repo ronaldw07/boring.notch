@@ -58,6 +58,7 @@ struct TimerTabView: View {
     @Default(.timerCustomSeconds) private var customSeconds
     @Default(.timerRecentSeconds) private var recentSeconds
     @State private var finishedPulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isEditingCustom = false
     @State private var customText = ""
     @FocusState private var customFieldFocused: Bool
@@ -107,7 +108,7 @@ struct TimerTabView: View {
                 // readout is wider than the ring it stands in for, and
                 // pinning both would squeeze it.
                 .frame(height: Self.readoutSlotHeight)
-                .scaleEffect(finishedPulse ? 1.08 : 1.0)
+                .scaleEffect(finishedPulse && !reduceMotion ? 1.08 : 1.0)
 
                 VStack(spacing: 10) {
                     // Always present rather than conditionally inserted, so
@@ -413,6 +414,7 @@ struct TimerTabView: View {
                     .font(.system(size: 8, weight: .bold))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Remove timer")
             .help("Remove timer")
         }
         .foregroundStyle(countdown.isFinished ? .red : isSelected ? .white : .gray)
@@ -437,6 +439,7 @@ struct TimerTabView: View {
                         .background(Circle().fill(Color(nsColor: .secondarySystemFill)))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Lap")
                 .help("Lap")
             } else {
                 Button(action: cancel) {
@@ -447,6 +450,7 @@ struct TimerTabView: View {
                         .background(Circle().fill(Color(nsColor: .secondarySystemFill)))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Cancel")
                 .help("Cancel")
                 .disabled(!canCancel)
                 .opacity(canCancel ? 1 : 0.4)
@@ -462,6 +466,7 @@ struct TimerTabView: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(timer.isRunning ? "Pause" : "Play")
             .help(timer.isRunning ? "Pause" : "Play")
             .disabled(!canPlayOrPause)
             .opacity(canPlayOrPause ? 1 : 0.4)
@@ -477,9 +482,11 @@ struct TimerTabView: View {
                     .background(Circle().fill(Color(nsColor: .secondarySystemFill)))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Undo")
             .help("Undo")
             .opacity(timer.canUndoReset ? 1 : 0)
             .allowsHitTesting(timer.canUndoReset)
+            .accessibilityHidden(!timer.canUndoReset)
             .animation(.smooth, value: timer.canUndoReset)
         }
     }

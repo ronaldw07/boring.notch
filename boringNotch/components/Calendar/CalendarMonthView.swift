@@ -128,6 +128,7 @@ struct CalendarMonthView: View {
                     .foregroundStyle(task.isCompleted ? .green : .gray)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(task.isCompleted ? "Mark not done" : "Mark done")
             .help(task.isCompleted ? "Mark not done" : "Mark done")
             Button { onOpenTask(task) } label: {
                 Text(task.title)

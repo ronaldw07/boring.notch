@@ -40,6 +40,7 @@ struct TaskEditCard: View {
                         .foregroundStyle(isCompleted ? .green : .gray)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(isCompleted ? "Mark not done" : "Mark done")
                 .help(isCompleted ? "Mark not done" : "Mark done")
                 TextField("", text: $title, prompt: Text("Task").foregroundStyle(.white.opacity(0.35)))
                     .textFieldStyle(.plain)
@@ -147,6 +148,7 @@ struct TaskEditCard: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Remove time")
             .help("Remove time")
         }
     }

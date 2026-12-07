@@ -67,6 +67,7 @@ struct AlbumArtView: View {
                 }
             }
             .buttonStyle(PlainButtonStyle())
+            .accessibilityLabel("Open the music app")
             .scaleEffect(musicManager.isPlaying ? 1 : 0.85)
             
             albumArtDarkOverlay
@@ -208,22 +209,29 @@ struct MusicControlsView: View {
             HoverButton(icon: "shuffle", iconColor: musicManager.isShuffled ? .red : .primary, scale: .medium) {
                 MusicManager.shared.toggleShuffle()
             }
+            .accessibilityLabel("Shuffle")
+            .accessibilityValue(musicManager.isShuffled ? "On" : "Off")
         case .previous:
             HoverButton(icon: "backward.fill", scale: .medium) {
                 MusicManager.shared.previousTrack()
             }
+            .accessibilityLabel("Previous track")
         case .playPause:
             HoverButton(icon: musicManager.isPlaying ? "pause.fill" : "play.fill", scale: .large) {
                 MusicManager.shared.togglePlay()
             }
+            .accessibilityLabel(musicManager.isPlaying ? "Pause" : "Play")
         case .next:
             HoverButton(icon: "forward.fill", scale: .medium) {
                 MusicManager.shared.nextTrack()
             }
+            .accessibilityLabel("Next track")
         case .repeatMode:
             HoverButton(icon: repeatIcon, iconColor: repeatIconColor, scale: .medium) {
                 MusicManager.shared.toggleRepeat()
             }
+            .accessibilityLabel("Repeat")
+            .accessibilityValue(repeatValue)
         case .volume:
             VolumeControlView()
         case .favorite:
@@ -232,10 +240,12 @@ struct MusicControlsView: View {
             HoverButton(icon: "gobackward.15", scale: .medium) {
                 MusicManager.shared.skip(seconds: -15)
             }
+            .accessibilityLabel("Back 15 seconds")
         case .goForward:
             HoverButton(icon: "goforward.15", scale: .medium) {
                 MusicManager.shared.skip(seconds: 15)
             }
+            .accessibilityLabel("Forward 15 seconds")
         case .none:
             Color.clear.frame(height: 1)
         }
@@ -249,6 +259,17 @@ struct MusicControlsView: View {
             return "repeat"
         case .one:
             return "repeat.1"
+        }
+    }
+
+    private var repeatValue: String {
+        switch musicManager.repeatMode {
+        case .off:
+            return "Off"
+        case .all:
+            return "All"
+        case .one:
+            return "One song"
         }
     }
 
@@ -269,6 +290,7 @@ struct FavoriteControlButton: View {
         HoverButton(icon: iconName, iconColor: iconColor, scale: .medium) {
             MusicManager.shared.toggleFavoriteTrack()
         }
+        .accessibilityLabel(musicManager.isFavoriteTrack ? "Remove from favorites" : "Add to favorites")
         .disabled(!musicManager.canFavoriteTrack)
         .opacity(musicManager.canFavoriteTrack ? 1 : 0.35)
     }

@@ -57,6 +57,8 @@ struct BoringHeader: View {
                                 }
                         }
                         .buttonStyle(PlainButtonStyle())
+                        .accessibilityLabel("Per-app volume")
+                        .accessibilityValue(vm.isVolumeExpanded ? "Showing" : "Hidden")
                         if Defaults[.showLyricsButton] && Defaults[.enableLyrics] {
                             Button(action: {
                                 vm.toggleLyricsView()
@@ -72,6 +74,8 @@ struct BoringHeader: View {
                                     }
                             }
                             .buttonStyle(PlainButtonStyle())
+                            .accessibilityLabel("Lyrics")
+                            .accessibilityValue(vm.isLyricsExpanded ? "Showing" : "Hidden")
                         }
                         if Defaults[.showMirror] {
                             Button(action: {
@@ -88,6 +92,7 @@ struct BoringHeader: View {
                                     }
                             }
                             .buttonStyle(PlainButtonStyle())
+                            .accessibilityLabel("Mirror")
                         }
                         if Defaults[.settingsIconInNotch] {
                             Button(action: {
@@ -107,6 +112,7 @@ struct BoringHeader: View {
                                     }
                             }
                             .buttonStyle(PlainButtonStyle())
+                            .accessibilityLabel("Settings")
                         }
                         if Defaults[.showBatteryIndicator] {
                             BoringBatteryView(
