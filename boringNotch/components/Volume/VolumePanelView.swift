@@ -66,8 +66,10 @@ struct VolumePanelView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(masterValue <= 0 ? "Unmute" : "Mute")
 
             VolumeSlider(
+                label: "Volume",
                 value: Binding(
                     get: { masterValue },
                     set: { newValue in
@@ -85,6 +87,7 @@ struct VolumePanelView: View {
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .frame(width: 26, alignment: .trailing)
+                .accessibilityHidden(true)
         }
     }
 
@@ -154,14 +157,17 @@ private struct AppVolumeRow: View {
                 }
             }
             .frame(width: 16, height: 16)
+            .accessibilityHidden(true)
 
             Text(entry.name)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .frame(width: 58, alignment: .leading)
+                .accessibilityHidden(true)
 
             VolumeSlider(
+                label: "\(entry.name) volume",
                 value: Binding(
                     get: { level },
                     set: { apps.setLevel($0, for: entry) }
@@ -175,6 +181,7 @@ private struct AppVolumeRow: View {
                 .monospacedDigit()
                 .foregroundStyle(.gray)
                 .frame(width: 22, alignment: .trailing)
+                .accessibilityHidden(true)
         }
         .frame(height: 20)
         // Open but silent apps sit back until they play.
@@ -188,6 +195,8 @@ private struct AppVolumeRow: View {
 /// swells. The whole row height is draggable, so the thin app sliders aren't
 /// hard to grab.
 private struct VolumeSlider: View {
+    /// What VoiceOver calls the slider, e.g. "Spotify volume".
+    let label: String
     @Binding var value: Double
     let trackHeight: CGFloat
     let knobSize: CGSize
@@ -230,6 +239,15 @@ private struct VolumeSlider: View {
             )
         }
         .frame(height: max(knobSize.height, 20))
+        // VoiceOver gets a real slider: "Spotify volume, 80%", adjusted
+        // with the usual swipes or arrow keys.
+        .accessibilityRepresentation {
+            Slider(value: $value, in: 0...1) {
+                Text(label)
+            } onEditingChanged: { editing in
+                if !editing { onEnd() }
+            }
+        }
     }
 
     @ViewBuilder
