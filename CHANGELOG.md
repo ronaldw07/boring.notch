@@ -11,6 +11,17 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.4 — 2026-12-07
+
+### Added
+
+- **Works with VoiceOver.** Every icon button in the notch now says what it does: the tabs, the music controls, the volume, lyrics, mirror and settings buttons, the timer controls, and the calendar's search, add and done buttons. Shuffle, repeat and the selected tab say whether they're on.
+- **Volume sliders you can adjust without a mouse.** With VoiceOver, the main volume and each app's slider read out their level ("Spotify volume, 80%") and move with the usual swipes or arrow keys.
+- **Clipboard with VoiceOver.** Each copied item can be copied again or deleted from VoiceOver's actions, without hunting for the trash button that only shows on hover.
+- **Follows Reduce motion.** With Reduce motion on in System Settings › Accessibility › Display, the notch fades into place instead of springing open, and buttons and finished timers no longer bounce or pulse.
+
+---
+
 ## 0.11.3 — 2026-12-06
 
 ### Added
