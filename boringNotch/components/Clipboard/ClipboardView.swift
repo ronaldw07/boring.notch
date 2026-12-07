@@ -59,6 +59,16 @@ struct ClipboardView: View {
                                         .id(item.id)
                                         .contentShape(Rectangle())
                                         .onTapGesture { copy(item) }
+                                        // The trash only shows on hover, so
+                                        // VoiceOver gets copy and delete as
+                                        // actions on the row itself.
+                                        .accessibilityElement(children: .combine)
+                                        .accessibilityAddTraits(.isButton)
+                                        .accessibilityHint("Copies it again")
+                                        .accessibilityAction { copy(item) }
+                                        .accessibilityAction(named: "Delete") {
+                                            clipboard.delete(item)
+                                        }
                                     }
                                 }
                                 .padding(.horizontal, 6)
@@ -176,6 +186,7 @@ struct ClipboardView: View {
                 .background(Circle().fill(Color(nsColor: .secondarySystemFill)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(isExpanded ? "Show fewer" : "Show more")
     }
 
     // MARK: - Clear all
