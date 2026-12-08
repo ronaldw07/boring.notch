@@ -130,7 +130,7 @@ class CalendarManager: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closeUndoWindow() }
+            MainActor.assumeIsolated { self?.closeUndoWindow(isQuitting: true) }
         }
         Task {
             await reloadCalendarAndReminderLists()
@@ -541,6 +541,7 @@ class CalendarManager: ObservableObject {
     }
 
     private static let undoFailedMessage = "Couldn't undo that"
+    private static let deleteFailedMessage = "Couldn't delete that event"
 
     /// The single changes inside one, in the order they were made.
     private static func parts(of change: Change) -> [Change] {
@@ -551,25 +552,32 @@ class CalendarManager: ObservableObject {
     /// Ends the chance to undo: waiting deletes are carried out now and the
     /// list clears. Runs when the Calendar tab closes (leaving the tab or
     /// closing the notch) or Chora quits.
-    func closeUndoWindow() {
+    func closeUndoWindow(isQuitting: Bool = false) {
         let changes = undoStack.flatMap { Self.parts(of: $0.change) }
-        let viaGoogle = changes.compactMap { change -> (PendingDeletion, Task<(() async -> Bool)?, Never>)? in
-            if case .deletedOnGoogle(let deletion, let sent, _) = change { return (deletion, sent) }
+        let viaGoogle = changes.compactMap { change -> (PendingDeletion, Task<(() async -> Bool)?, Never>, () -> Void)? in
+            if case .deletedOnGoogle(let deletion, let sent, let onUndo) = change { return (deletion, sent, onUndo) }
             return nil
         }
-        // Ones Google didn't take are deleted on the Mac, like the rest.
-        let pending = changes.compactMap { change -> PendingDeletion? in
-            if case .deleted(let deletion) = change { return deletion }
+        // Deleted on the Mac now: plain deletes, ones Google didn't take, and,
+        // when Chora is quitting and can't wait for Google's answer, the rest
+        // too (the Mac deleting one Google already has is harmless). `keep`
+        // brings back what was hidden on Google's side if the Mac can't.
+        let macNow = { (token: UUID) in isQuitting || self.notOnGoogle.contains(token) }
+        let pending: [(deletion: PendingDeletion, keep: (() -> Void)?)] = changes.compactMap { change in
+            if case .deleted(let deletion) = change { return (deletion, nil) }
             return nil
-        } + viaGoogle.map(\.0).filter { notOnGoogle.contains($0.token) }
+        } + viaGoogle.filter { macNow($0.0.token) }.map { ($0.0, $0.2) }
         // The others stay hidden until the Mac's copy goes; one Google is
         // still answering is deleted on the Mac if Google turns it down.
-        for (deletion, sent) in viaGoogle where !notOnGoogle.contains(deletion.token) {
+        for (deletion, sent, keep) in viaGoogle where !macNow(deletion.token) {
             goneOnGoogle.append(deletion)
             Task {
                 guard await sent.value == nil else { return }
                 goneOnGoogle.removeAll { $0.token == deletion.token }
-                _ = calendarService.deleteEventNow(id: deletion.id, originalStart: deletion.originalStart, scope: deletion.scope)
+                if !calendarService.deleteEventNow(id: deletion.id, originalStart: deletion.originalStart, scope: deletion.scope) {
+                    keep()
+                    showProblem(Self.deleteFailedMessage)
+                }
                 await updateEvents()
             }
         }
@@ -583,10 +591,23 @@ class CalendarManager: ObservableObject {
         }
         undoStack.removeAll()
         undoMessage = nil
-        for deletion in pending where !calendarService.deleteEventNow(
+        for (deletion, keep) in pending where !calendarService.deleteEventNow(
             id: deletion.id, originalStart: deletion.originalStart, scope: deletion.scope
         ) {
             NSLog("CalendarManager: a delete couldn't be carried out; the event stays")
+            // Only for one hidden on Google's side too: a plain delete that
+            // fails is usually one already gone elsewhere.
+            if let keep {
+                keep()
+                showProblem(Self.deleteFailedMessage)
+            }
+        }
+        // Deletes from an earlier close may still be waiting on Google, and
+        // their fallback won't run once Chora is gone: the Mac deletes them now.
+        if isQuitting {
+            for deletion in goneOnGoogle {
+                _ = calendarService.deleteEventNow(id: deletion.id, originalStart: deletion.originalStart, scope: deletion.scope)
+            }
         }
         hiddenDeletions.removeAll()
         hiddenEvents.removeAll()

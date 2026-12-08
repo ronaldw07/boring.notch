@@ -2391,7 +2391,11 @@ struct CalendarTabView: View {
                                                         shownIn: model.id) else { return false }
         calendarManager.rememberGoogleChange("Added \(details.title)") {
             guard await googleCalendar.delete(eventID: eventID, in: googleID) else { return false }
-            googleCalendar.forget(eventID: eventID)
+            let removed = googleCalendar.forget(eventID: eventID)
+            // The Mac may have its copy already, kept on screen while it's
+            // new; hidden so it doesn't linger until the Mac's sync drops it.
+            let uids = Set(removed.values.flatMap { $0.map(\.uid) } + [eventID + "@google.com"])
+            for uid in uids { googleCalendar.hide(HiddenGoogleEvent(uid: uid, start: nil)) }
             return true
         }
         return true

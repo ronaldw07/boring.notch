@@ -487,6 +487,11 @@ struct HiddenGoogleEvent: Hashable {
     /// The occurrence; nil for every one with this id.
     let start: Date?
 
+    init(uid: String, start: Date?) {
+        self.uid = uid
+        self.start = start
+    }
+
     /// What to hide for a delete: one occurrence of a repeating event, else
     /// everything with its id. Events only Google has are always one
     /// occurrence, as Google lists each one of a series apart.
