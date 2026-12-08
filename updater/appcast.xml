@@ -3,22 +3,21 @@
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.11.4</title>
-            <pubDate>Mon, 07 Dec 2026 15:21:05 -0800</pubDate>
+            <title>0.11.5</title>
+            <pubDate>Mon, 07 Dec 2026 16:03:01 -0800</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1509</sparkle:version>
-            <sparkle:shortVersionString>0.11.4</sparkle:shortVersionString>
+            <sparkle:version>1513</sparkle:version>
+            <sparkle:shortVersionString>0.11.5</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h3>Added</h3>
+            <description><![CDATA[<h3>Fixed</h3>
 <ul>
-<li><strong>Works with VoiceOver.</strong> Every icon button in the notch now says what it does: the tabs, the music controls, the volume, lyrics, mirror and settings buttons, the timer controls, and the calendar&#x27;s search, add and done buttons. Shuffle, repeat and the selected tab say whether they&#x27;re on.</li>
-<li><strong>Volume sliders you can adjust without a mouse.</strong> With VoiceOver, the main volume and each app&#x27;s slider read out their level (&quot;Spotify volume, 80%&quot;) and move with the usual swipes or arrow keys.</li>
-<li><strong>Clipboard with VoiceOver.</strong> Each copied item can be copied again or deleted from VoiceOver&#x27;s actions, without hunting for the trash button that only shows on hover.</li>
-<li><strong>Follows Reduce motion.</strong> With Reduce motion on in System Settings › Accessibility › Display, the notch fades into place instead of springing open, and buttons and finished timers no longer bounce or pulse.</li>
+<li><strong>Undoing a new event takes it away for good.</strong> An event you add and then undo no longer comes back for a minute or two while your Mac catches up.</li>
+<li><strong>A delete that doesn&#x27;t go through says so.</strong> If neither Google nor your Mac can delete an event, it comes back with &quot;Couldn&#x27;t delete that event&quot; instead of staying hidden until Chora restarts.</li>
+<li><strong>Quitting right after a delete keeps it deleted.</strong> If you quit before Google has answered, your Mac deletes the event too.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.4/Chora.dmg" length="10470559" type="application/octet-stream" sparkle:edSignature="4ZY7zjjU1Z6PmHcz7hDKsH6CyeG8DwLp5edAMTbBSslWrS1XzV34ACp/xn4XxrE0YnAJLoikKeJcApW6t9IjBw=="/>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.5/Chora.dmg" length="10480228" type="application/octet-stream" sparkle:edSignature="cD/4Vj16r9ElYLgzTYCGl2p1Iidhe3b6Gm14l0DtBXvg8mXtPueaMwL/oq4lGjr3SYXLgMSpGVphdRJp93iHDw=="/>
         </item>
     </channel>
 </rss>
