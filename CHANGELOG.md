@@ -11,6 +11,16 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.5 — 2026-12-07
+
+### Fixed
+
+- **Undoing a new event takes it away for good.** An event you add and then undo no longer comes back for a minute or two while your Mac catches up.
+- **A delete that doesn't go through says so.** If neither Google nor your Mac can delete an event, it comes back with "Couldn't delete that event" instead of staying hidden until Chora restarts.
+- **Quitting right after a delete keeps it deleted.** If you quit before Google has answered, your Mac deletes the event too.
+
+---
+
 ## 0.11.4 — 2026-12-07
 
 ### Added
