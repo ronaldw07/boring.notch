@@ -217,6 +217,8 @@ struct CalendarTabView: View {
     @State private var isPointerInside = false
     /// The key monitor for shortcuts, while the calendar has the keyboard.
     @State private var shortcutMonitor: Any?
+    /// Space expands from anywhere on the notch, not just over the calendar.
+    @State private var spaceMonitor: Any?
     /// What search looks through; nil while it loads.
     @State private var searchable: [EventModel]?
     @State private var creating: Creating?
@@ -378,6 +380,9 @@ struct CalendarTabView: View {
         .onChange(of: calendarManager.events) { refreshSelected() }
         .onChange(of: googleCalendar.colors) { refreshSelected() }
         .onAppear {
+            spaceMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { key in
+                handleSpace(key) ? nil : key
+            }
             restoreSize()
             calendarManager.beginLiveRefresh()
             googleCalendar.startLiveReads()
@@ -386,6 +391,8 @@ struct CalendarTabView: View {
             Task { await calendarManager.requestAccessForTab() }
         }
         .onDisappear {
+            if let monitor = spaceMonitor { NSEvent.removeMonitor(monitor) }
+            spaceMonitor = nil
             selectedEvent = nil
             isQuickAdding = false
             isShowingWeather = false
@@ -877,6 +884,19 @@ struct CalendarTabView: View {
         case "/": openSearch()
         default: return false
         }
+        return true
+    }
+
+    /// Only the notch's own keys, and not while a card or a field has them.
+    @MainActor
+    private func handleSpace(_ key: NSEvent) -> Bool {
+        guard key.charactersIgnoringModifiers == " ",
+              key.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+              key.window is BoringNotchSkyLightWindow,
+              !(key.window?.firstResponder is NSText),
+              !isOverlayOpen else { return false }
+        // Holding it down mustn't flap the size.
+        if !key.isARepeat { toggleExpanded() }
         return true
     }
 
