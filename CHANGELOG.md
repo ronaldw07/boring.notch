@@ -11,6 +11,14 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.6 — 2026-12-10
+
+### Added
+
+- **Space bar expands the calendar.** With the calendar open, press space anywhere on the notch to make it taller, and again to shrink it. It does nothing while you're typing in a box or an event is open.
+
+---
+
 ## 0.11.5 — 2026-12-07
 
 ### Fixed

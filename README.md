@@ -42,7 +42,7 @@ action, without opening anything.
   down without touching your music.
 - **A calendar you can edit.** See one day, 2 to 5 days, a week or a month,
   with the weather for each. Drag events to move them, pull the bottom edge
-  to change the time, drag the notch taller to see more, and undo any
+  to change the time, drag the notch taller (or press the space bar) to see more, and undo any
   change, including ones sent to Google (⌘Z works too). Drag on an empty spot to create an event, or type
   one ("Lunch with Sam 1pm"), make it repeat on any schedule or remind you,
   copy and paste it, duplicate it, move it to another calendar or give it
@@ -71,7 +71,7 @@ action, without opening anything.
 
 ## How it's built and shipped
 
-- **Small releases, often.** 35 versions since September 2026, each with a
+- **Small releases, often.** 36 versions since September 2026, each with a
   plain-language entry in the [changelog](./CHANGELOG.md) that doubles as the
   in-app update note and the website's "What's new".
 - **Updates install themselves.** Signed releases go out through an in-app
