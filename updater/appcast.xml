@@ -3,19 +3,20 @@
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.11.6</title>
-            <pubDate>Thu, 10 Dec 2026 18:02:38 -0800</pubDate>
+            <title>0.11.7</title>
+            <pubDate>Fri, 11 Dec 2026 19:36:55 -0800</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1516</sparkle:version>
-            <sparkle:shortVersionString>0.11.6</sparkle:shortVersionString>
+            <sparkle:version>1520</sparkle:version>
+            <sparkle:shortVersionString>0.11.7</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h3>Added</h3>
+            <description><![CDATA[<h3>Fixed</h3>
 <ul>
-<li><strong>Space bar expands the calendar.</strong> With the calendar open, press space anywhere on the notch to make it taller, and again to shrink it. It does nothing while you&#x27;re typing in a box or an event is open.</li>
+<li><strong>Timed Google tasks look like they do in Google Calendar.</strong> A task with a time now shows once, on the timeline at its time, with a circle you click to check it off. Before, it showed twice: once in the row at the top and once as a plain event you couldn&#x27;t check off.</li>
+<li><strong>Invites no longer show Google&#x27;s divider text.</strong> The &quot;-::~:~::~&quot; block Google adds to invite notes is hidden, like in Google Calendar. The Join button still works.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.6/Chora.dmg" length="10482917" type="application/octet-stream" sparkle:edSignature="/eTI28Y0LILNaYlkbrH9EUSeXC6gYhszo/13QlNFZa9a4eReTVuX/cZ0lAfiAd+SA4sKkQhCsWKCKIR/+eswBg=="/>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.7/Chora.dmg" length="10491517" type="application/octet-stream" sparkle:edSignature="HHfsbDHuQ1xtWNMdVWcLNYWqJfhHVHS76xrhx0h0jJkB+wH9UODnGkT0mDfHZStZbVUHlUNF7fQhbdMYJgWZBw=="/>
         </item>
     </channel>
 </rss>
