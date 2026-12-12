@@ -479,7 +479,8 @@ struct EventDetailsCard: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.orange)
             }
-            if let notes = event.notes.map(NotesText.plain)?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+            if let notes = event.notes.map({ GoogleCalendarFormat.withoutInviteBlock(NotesText.plain($0)) })?
+                .trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "text.alignleft")
                         .font(.system(size: 9, weight: .semibold))

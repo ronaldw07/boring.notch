@@ -536,8 +536,11 @@ struct CalendarTabView: View {
         let shownNow = GoogleCalendarFormat.without(googleCalendar.hiddenEvents, in: colored)
         // After coloring: Google's colors are keyed by the time it still has.
         let held = GoogleCalendarFormat.holding(heldMoves, in: shownNow)
+        // A timed task's calendar copy shows as the task itself (taskBlocks).
+        let copies = Set(taskCopies.values.map(\.id))
+        let withoutCopies = copies.isEmpty ? held : held.filter { !copies.contains($0.id) }
         // A month is loaded around the day; only the days on screen show.
-        return CalendarGrid.events(during: CalendarGrid.days(for: span, around: day, fewDays: fewDays), from: held)
+        return CalendarGrid.events(during: CalendarGrid.days(for: span, around: day, fewDays: fewDays), from: withoutCopies)
     }
 
     /// Reads Google for the month around the days now showing, so a switch
@@ -575,7 +578,28 @@ struct CalendarTabView: View {
     /// Tasks with only a day sit in the row above the hours (in the day
     /// view) or under the date (in the week), the way Google shows them.
     private func untimedTasks(on columnDay: Date) -> [GoogleTask] {
-        googleTasks.tasks(on: columnDay).filter { $0.minutes == nil }
+        let copies = taskCopies
+        return googleTasks.tasks(on: columnDay).filter { $0.minutes == nil && copies[$0.id] == nil }
+    }
+
+    /// The copies Google puts in the Mac's calendar of tasks given a time in
+    /// Google Calendar, by task id. Google Calendar shows such a task once,
+    /// at its time, with a circle to check it off; so does Chora.
+    private var taskCopies: [String: EventModel] {
+        let tasks = googleTasks.tasks
+        guard !tasks.isEmpty else { return [:] }
+        let byLink = Dictionary(tasks.compactMap { task in
+            GoogleCalendarFormat.taskLinkID(in: task.link?.absoluteString).map { ($0, task) }
+        }) { first, _ in first }
+        var copies: [String: EventModel] = [:]
+        for event in calendarManager.events {
+            guard let linkID = GoogleCalendarFormat.taskLinkID(in: event.notes) else { continue }
+            let task = byLink[linkID] ?? tasks.first { task in
+                task.title == event.title && Calendar.current.isDate(task.due, inSameDayAs: event.start)
+            }
+            if let task, copies[task.id] == nil { copies[task.id] = event }
+        }
+        return copies
     }
 
     private static let taskBlockPrefix = "gtask:"
@@ -587,16 +611,38 @@ struct CalendarTabView: View {
     /// Tasks given a time in Chora, as blocks at that time. Shaped like a
     /// reminder: it can be clicked, not dragged.
     private func taskBlocks(on columnDay: Date) -> [EventModel] {
-        googleTasks.tasks(on: columnDay).compactMap { task in
-            guard let start = task.timedStart else { return nil }
+        let copies = taskCopies
+        return googleTasks.tasks(on: columnDay).compactMap { task in
+            let copy = copies[task.id]
+            guard let start = task.timedStart ?? copy?.start else { return nil }
+            // A time set in Chora wins; else the span Google Calendar gave it.
+            let end = task.timedStart == nil ? (copy?.end ?? start) : start
             return EventModel(
-                id: Self.taskBlockPrefix + task.id, start: start, end: start,
+                id: Self.taskBlockPrefix + task.id, start: start, end: end,
                 title: (task.isCompleted ? "✓ " : "○ ") + task.title,
                 location: nil, notes: task.notes, url: nil, isAllDay: false,
                 type: .reminder(completed: task.isCompleted), calendar: Self.tasksCalendar,
                 participants: [], timeZone: nil, hasRecurrenceRules: false, priority: nil
             )
         }
+    }
+
+    private func task(for block: EventModel) -> GoogleTask? {
+        guard block.id.hasPrefix(Self.taskBlockPrefix) else { return nil }
+        let id = String(block.id.dropFirst(Self.taskBlockPrefix.count))
+        return googleTasks.tasks.first { $0.id == id }
+    }
+
+    /// Width of the "○ " a task block starts with, padding included.
+    private static let taskCircleWidth: CGFloat = 20
+
+    /// Whether a press landed on a task block's circle.
+    private func hitsTaskCircle(_ item: DayTimelineLayout.Placed, at point: CGPoint) -> Bool {
+        if isColumns {
+            let frame = verticalFrame(of: item, start: item.start, end: item.end, width: viewportSize.width)
+            return point.x - frame.minX <= Self.taskCircleWidth && point.y + offset - frame.minY <= Self.taskCircleWidth
+        }
+        return point.x + offset - x(for: item.start) <= Self.taskCircleWidth
     }
 
     /// Clicking a block opens its task box if it's a task, else the event's.
@@ -1967,7 +2013,12 @@ struct CalendarTabView: View {
         activeDrag = nil
 
         guard finished.moved else {
-            open(block: finished.item.event)
+            // The circle at a task's start checks it off, as in Google Calendar.
+            if let task = task(for: finished.item.event), hitsTaskCircle(finished.item, at: finished.startPoint) {
+                toggleTask(task)
+            } else {
+                open(block: finished.item.event)
+            }
             return
         }
         guard let moved = preview, moved.id == finished.item.id,

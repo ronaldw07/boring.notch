@@ -505,6 +505,30 @@ struct HiddenGoogleEvent: Hashable {
 }
 
 extension GoogleCalendarFormat {
+    /// The id in a Google Tasks link ("https://tasks.google.com/task/<id>"),
+    /// from a task's own link or from the note on the copy of a timed task
+    /// Google puts in the Mac's calendar.
+    static func taskLinkID(in text: String?) -> String? {
+        guard let text,
+              let range = text.range(of: "tasks\\.google\\.com/task/[A-Za-z0-9_-]+", options: .regularExpression)
+        else { return nil }
+        return text[range].split(separator: "/").last.map(String.init)
+    }
+
+    /// Notes without the block Google adds to an invite with a video call
+    /// (between "-::~:~::~…::-" lines), which Google Calendar doesn't show.
+    static func withoutInviteBlock(_ notes: String) -> String {
+        let lines = notes.components(separatedBy: .newlines)
+        let isDivider = { (line: String) in
+            line.trimmingCharacters(in: .whitespaces).range(of: "^-::~[:~]*::-$", options: .regularExpression) != nil
+        }
+        guard let first = lines.firstIndex(where: isDivider) else { return notes }
+        let last = lines.lastIndex(where: isDivider).flatMap { $0 > first ? $0 : nil } ?? lines.count - 1
+        return (lines[..<first] + lines[(last + 1)...])
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Google's own id for an event only Google has so far; nil for the Mac's.
     static func googleOnlyID(_ eventID: String) -> String? {
         eventID.hasPrefix(googleOnlyPrefix) ? String(eventID.dropFirst(googleOnlyPrefix.count)) : nil
