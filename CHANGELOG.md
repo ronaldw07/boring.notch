@@ -11,6 +11,15 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.7 — 2026-12-11
+
+### Fixed
+
+- **Timed Google tasks look like they do in Google Calendar.** A task with a time now shows once, on the timeline at its time, with a circle you click to check it off. Before, it showed twice: once in the row at the top and once as a plain event you couldn't check off.
+- **Invites no longer show Google's divider text.** The "-::~:~::~" block Google adds to invite notes is hidden, like in Google Calendar. The Join button still works.
+
+---
+
 ## 0.11.6 — 2026-12-10
 
 ### Added
