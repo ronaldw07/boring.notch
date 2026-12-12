@@ -537,8 +537,11 @@ struct CalendarTabView: View {
         // After coloring: Google's colors are keyed by the time it still has.
         let held = GoogleCalendarFormat.holding(heldMoves, in: shownNow)
         // A timed task's calendar copy shows as the task itself (taskBlocks).
-        let copies = Set(taskCopies.values.map(\.id))
-        let withoutCopies = copies.isEmpty ? held : held.filter { !copies.contains($0.id) }
+        // By id and start: a repeating copy's occurrences share one id.
+        let copies = Set(taskCopies.values.map { GoogleCalendarFormat.key(uid: $0.id, start: $0.start) })
+        let withoutCopies = copies.isEmpty ? held : held.filter {
+            !copies.contains(GoogleCalendarFormat.key(uid: $0.id, start: $0.start))
+        }
         // A month is loaded around the day; only the days on screen show.
         return CalendarGrid.events(during: CalendarGrid.days(for: span, around: day, fewDays: fewDays), from: withoutCopies)
     }
@@ -594,9 +597,9 @@ struct CalendarTabView: View {
         var copies: [String: EventModel] = [:]
         for event in calendarManager.events {
             guard let linkID = GoogleCalendarFormat.taskLinkID(in: event.notes) else { continue }
-            let task = byLink[linkID] ?? tasks.first { task in
-                task.title == event.title && Calendar.current.isDate(task.due, inSameDayAs: event.start)
-            }
+            let sameDay = { (task: GoogleTask) in Calendar.current.isDate(task.due, inSameDayAs: event.start) }
+            let task = byLink[linkID].flatMap { sameDay($0) ? $0 : nil }
+                ?? tasks.first { $0.title == event.title && sameDay($0) }
             if let task, copies[task.id] == nil { copies[task.id] = event }
         }
         return copies
