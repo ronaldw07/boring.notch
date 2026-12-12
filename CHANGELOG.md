@@ -11,6 +11,21 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.8 — 2026-12-11
+
+### Added
+
+- **Clipboard history has an off switch.** Settings › General › Save clipboard history. When it's off, Chora doesn't save anything you copy. Items already saved stay until you delete them.
+
+### Fixed
+
+- **Invite links are safer.** Links in an event's notes only open web pages, email and phone numbers, so an invite from anyone can't open a file or another app on your Mac. The Join button only opens secure (https) links.
+- **Updates are checked more strictly.** Chora now refuses an update list that isn't signed, as well as any download that isn't, so only real Chora updates can install.
+- **Weather uses a rougher location.** The weather service gets your location to about a kilometer instead of about a hundred meters.
+- **Files dropped on the shelf get safe names.** A name with slashes or other odd characters can't land outside the shelf's folder.
+
+---
+
 ## 0.11.7 — 2026-12-11
 
 ### Fixed

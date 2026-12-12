@@ -66,17 +66,19 @@ action, without opening anything.
 - **Quick to move around.** Hover the notch and press 1 to 5 to switch tabs
   (or ⌥1 to ⌥5 from anywhere while it's open), the calendar has its own
   keyboard shortcuts, a shelf holds files you drop on the notch, and
-  clipboard history brings back anything you copied. It stays shut over
-  full-screen games and apps you choose, with a menu bar switch to flip it.
+  clipboard history brings back anything you copied (or turn it off). It
+  stays shut over full-screen games and apps you choose, with a menu bar
+  switch to flip it.
 
 ## How it's built and shipped
 
-- **Small releases, often.** 37 versions since September 2026, each with a
+- **Small releases, often.** 38 versions since September 2026, each with a
   plain-language entry in the [changelog](./CHANGELOG.md) that doubles as the
   in-app update note and the website's "What's new".
-- **Updates install themselves.** Signed releases go out through an in-app
-  updater that checks hourly and installs as soon as a new version
-  downloads, so a fix reaches everyone within the hour, no reinstall.
+- **Updates install themselves.** Signed releases, listed in a signed update
+  feed, go out through an in-app updater that checks hourly and installs as
+  soon as a new version downloads, so a fix reaches everyone within the
+  hour, no reinstall.
 - **A public roadmap shaped by users.** The website's "Coming soon" list and
   a feedback form feed what gets built next, and the Discord is where early
   versions get tried first.
