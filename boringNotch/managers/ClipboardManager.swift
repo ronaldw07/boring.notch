@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import Defaults
 import Foundation
 
 private let historyLimit = 50
@@ -157,7 +158,7 @@ final class ClipboardManager: ObservableObject {
         guard pasteboard.changeCount != lastChangeCount else { return }
         lastChangeCount = pasteboard.changeCount
 
-        guard !isPrivate(pasteboard), let kind = captureKind(from: pasteboard) else { return }
+        guard Defaults[.clipboardHistory], !isPrivate(pasteboard), let kind = captureKind(from: pasteboard) else { return }
         record(ClipboardItem(id: UUID(), copiedAt: .now, kind: kind))
     }
 

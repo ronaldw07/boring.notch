@@ -200,6 +200,16 @@ struct GeneralSettings: View {
             }
 
             Section {
+                Defaults.Toggle(key: .clipboardHistory) {
+                    Text("Save clipboard history")
+                }
+            } header: {
+                Text("Clipboard")
+            } footer: {
+                Text("When off, Chora doesn't save anything you copy. Items already saved stay until you delete them in the Clipboard tab.")
+            }
+
+            Section {
                 Picker(
                     selection: $notchHeightMode,
                     label:

@@ -116,7 +116,10 @@ PY
   --download-url-prefix "https://github.com/$REPO/releases/download/$TAG/" \
   -o "$WORK/feed/appcast.xml" "$WORK/feed" >/dev/null
 grep -q "<sparkle:version>$BUILD</sparkle:version>" "$WORK/feed/appcast.xml" || fail "appcast doesn't list build $BUILD"
-grep -q "sparkle:edSignature" "$WORK/feed/appcast.xml" || fail "appcast isn't signed"
+grep -q "sparkle:edSignature" "$WORK/feed/appcast.xml" || fail "the download in the appcast isn't signed"
+# Chora refuses a feed that isn't signed (SURequireSignedFeed). Don't edit the
+# feed after this point: any change breaks its signature and stops updates.
+grep -q "sparkle-signatures" "$WORK/feed/appcast.xml" || fail "the appcast itself isn't signed"
 
 # Release first, feed second — so the feed never points at a missing file.
 { cat "$WORK/notes.md"; printf '\n---\n\nInstall: open Chora.dmg and drag Chora into Applications, then open it. When macOS says it can'"'"'t check it, click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Already installed? It updates itself.\n'; } > "$WORK/release-notes.md"

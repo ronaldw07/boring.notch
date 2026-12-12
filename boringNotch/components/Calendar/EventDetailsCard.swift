@@ -633,12 +633,12 @@ struct EventDetailsCard: View {
         return base.split(separator: " ").first.map(String.init) ?? base
     }
 
-    /// Notes with any web addresses made clickable.
+    /// Notes with any web, email and phone links made clickable.
     private static func linkified(_ text: String) -> AttributedString {
         var result = AttributedString(text)
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return result }
         for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-            guard let url = match.url,
+            guard let url = match.url, EventLink.isAllowed(url),
                   let range = Range(match.range, in: text),
                   let lower = AttributedString.Index(range.lowerBound, within: result),
                   let upper = AttributedString.Index(range.upperBound, within: result) else { continue }
@@ -900,7 +900,7 @@ extension EventModel {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
         for text in candidates {
             for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-                guard let found = match.url, let host = found.host?.lowercased() else { continue }
+                guard let found = match.url.flatMap(EventLink.secured), let host = found.host?.lowercased() else { continue }
                 if Self.meetingHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
                     return found
                 }

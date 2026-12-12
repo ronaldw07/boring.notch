@@ -56,6 +56,14 @@ class TemporaryFileStorageService {
     }
     
     // MARK: - Private Implementation
+
+    /// Another app picks the name of what it drops, so any folders in it are
+    /// removed: "../../x" can't land outside the temporary folder.
+    private static func safeFilename(_ name: String?) -> String? {
+        guard let last = name.map({ ($0 as NSString).lastPathComponent }),
+              !["", ".", "..", "/"].contains(last) else { return nil }
+        return last
+    }
     
     private func createTempFile(for type: TempFileType) -> URL? {
         let tempDir = URL(fileURLWithPath: NSTemporaryDirectory())
@@ -63,7 +71,7 @@ class TemporaryFileStorageService {
         
         switch type {
         case .data(let data, let suggestedName):
-            let filename = suggestedName ?? ".dat"
+            let filename = Self.safeFilename(suggestedName) ?? ".dat"
             let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
             let fileURL = dirURL.appendingPathComponent(filename)
             
@@ -96,7 +104,7 @@ class TemporaryFileStorageService {
             }
             
         case .url(let url):
-            let filename = "\(url.host ?? uuid).webloc"
+            let filename = "\(Self.safeFilename(url.host) ?? uuid).webloc"
             let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
             let fileURL = dirURL.appendingPathComponent(filename)
             

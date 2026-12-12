@@ -52,8 +52,9 @@ final class WeatherManager: NSObject, ObservableObject {
         let usesFahrenheit = Locale.current.measurementSystem == .us
         var components = URLComponents(string: Self.endpoint)
         components?.queryItems = [
-            .init(name: "latitude", value: String(format: "%.3f", location.coordinate.latitude)),
-            .init(name: "longitude", value: String(format: "%.3f", location.coordinate.longitude)),
+            // Two decimals is about a kilometer, plenty for a forecast.
+            .init(name: "latitude", value: String(format: "%.2f", location.coordinate.latitude)),
+            .init(name: "longitude", value: String(format: "%.2f", location.coordinate.longitude)),
             .init(name: "current", value: "temperature_2m"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
             .init(name: "hourly", value: "temperature_2m,weather_code,is_day,precipitation_probability"),

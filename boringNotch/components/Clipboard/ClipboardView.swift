@@ -7,6 +7,7 @@
 //  Modified by Ronald Wen — added a 50-item limit hint to the empty state
 //
 
+import Defaults
 import SwiftUI
 
 private let rowHeight: CGFloat = 38
@@ -26,6 +27,7 @@ private let listTopInset: CGFloat = expandButtonInset + 4
 struct ClipboardView: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject private var clipboard = ClipboardManager.shared
+    @Default(.clipboardHistory) private var keepsHistory
     @State private var justCopiedID: UUID?
 
     @State private var scrollOffset: CGFloat = 0
@@ -311,10 +313,10 @@ struct ClipboardView: View {
             Image(systemName: "clipboard")
                 .font(.system(size: 26))
                 .foregroundStyle(.gray)
-            Text("Nothing copied yet")
+            Text(keepsHistory ? "Nothing copied yet" : "Clipboard history is off")
                 .font(.caption)
                 .foregroundStyle(.gray)
-            Text("Keeps your last 50 items")
+            Text(keepsHistory ? "Keeps your last 50 items" : "Turn it on in Settings › General")
                 .font(.system(size: 9))
                 .foregroundStyle(.gray.opacity(0.6))
         }

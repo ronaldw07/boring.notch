@@ -46,6 +46,7 @@
 		AA11EvRepeatBLD0000000 /* EventRepeat.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11EvRepeatFILE000000 /* EventRepeat.swift */; };
 		CD0DC6F3077E76F649255D4F /* EventClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0DC6F3077E76F649255D4F /* EventClipboard.swift */; };
 		AA11GCalFmtBLD00000000 /* GoogleCalendarFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11GCalFmtFILE0000000 /* GoogleCalendarFormat.swift */; };
+		AA11EvtLinkBLD00000000 /* EventLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11EvtLinkFILE0000000 /* EventLink.swift */; };
 		AA11EvSearchBLD0000000 /* EventSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11EvSearchFILE000000 /* EventSearch.swift */; };
 		AA11EventEditBLD000000 /* EventEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11EventEditFILE00000 /* EventEdit.swift */; };
 		1163988F2DF5CC870052E6AF /* CalendarModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1163988E2DF5CC870052E6AF /* CalendarModel.swift */; };
@@ -249,6 +250,7 @@
 		AA11EvRepeatFILE000000 /* EventRepeat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventRepeat.swift; sourceTree = "<group>"; };
 		CC0DC6F3077E76F649255D4F /* EventClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventClipboard.swift; sourceTree = "<group>"; };
 		AA11GCalFmtFILE0000000 /* GoogleCalendarFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleCalendarFormat.swift; sourceTree = "<group>"; };
+		AA11EvtLinkFILE0000000 /* EventLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventLink.swift; sourceTree = "<group>"; };
 		AA11EvSearchFILE000000 /* EventSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSearch.swift; sourceTree = "<group>"; };
 		AA11EventEditFILE00000 /* EventEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventEdit.swift; sourceTree = "<group>"; };
 		1163988E2DF5CC870052E6AF /* CalendarModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarModel.swift; sourceTree = "<group>"; };
@@ -750,6 +752,7 @@
 				AA11EvRepeatFILE000000 /* EventRepeat.swift */,
 				CC0DC6F3077E76F649255D4F /* EventClipboard.swift */,
 				AA11GCalFmtFILE0000000 /* GoogleCalendarFormat.swift */,
+				AA11EvtLinkFILE0000000 /* EventLink.swift */,
 				AA11EvSearchFILE000000 /* EventSearch.swift */,
 				AA11EventEditFILE00000 /* EventEdit.swift */,
 				B19016232CC15B4D00E3F12E /* Constants.swift */,
@@ -1068,6 +1071,7 @@
 				AA11EvRepeatBLD0000000 /* EventRepeat.swift in Sources */,
 				CD0DC6F3077E76F649255D4F /* EventClipboard.swift in Sources */,
 				AA11GCalFmtBLD00000000 /* GoogleCalendarFormat.swift in Sources */,
+				AA11EvtLinkBLD00000000 /* EventLink.swift in Sources */,
 				AA11EvSearchBLD0000000 /* EventSearch.swift in Sources */,
 				AA11EventEditBLD000000 /* EventEdit.swift in Sources */,
 				14D570B92C5E98A20011E668 /* drop.swift in Sources */,
