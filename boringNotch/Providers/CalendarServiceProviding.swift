@@ -15,10 +15,13 @@ protocol CalendarServiceProviding {
     func calendars() async -> [CalendarModel]
     func events(from start: Date, to end: Date, calendars: [String]) async -> [EventModel]
     func pullRemoteChanges()
+    func canEdit(id: String, originalStart: Date) -> Bool
     func deleteEvent(id: String, originalStart: Date, scope: EventScope) async -> Bool
+    func deleteEventNow(id: String, originalStart: Date, scope: EventScope) -> Bool
     func updateEvent(id: String, originalStart: Date, edit: EventEdit, scope: EventScope) async -> ChangedOccurrence?
     func createEvent(title: String, start: Date, end: Date, calendarID: String?, location: String?, notes: String?,
                      repeats: EventRepeat, reminderMinutes: Int?, isAllDay: Bool) async -> String?
+    func setReminderCompleted(reminderID: String, completed: Bool) async
     var newEventCalendarTitle: String? { get }
     var newEventCalendarID: String? { get }
     var editableEventCalendarIDs: Set<String> { get }
