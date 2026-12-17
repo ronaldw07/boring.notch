@@ -40,6 +40,7 @@ struct ClipboardView: View {
     @State private var scrollTarget: CGFloat?
 
     @State private var isExpanded = false
+    @State private var spaceMonitor: Any?
 
     @State private var isConfirmingClearAll = false
     @State private var clearAllResetTask: Task<Void, Never>?
@@ -148,8 +149,13 @@ struct ClipboardView: View {
             // button below, never as a side effect of switching tabs.
             isExpanded = false
             vm.setExtraContentHeight(0)
+            spaceMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { key in
+                handleSpace(key) ? nil : key
+            }
         }
         .onDisappear {
+            if let monitor = spaceMonitor { NSEvent.removeMonitor(monitor) }
+            spaceMonitor = nil
             // Leaving the tab collapses the panel back down; nothing else
             // resets this, and it would otherwise stay tall while showing
             // Home or Shelf.
@@ -250,6 +256,22 @@ struct ClipboardView: View {
     private func toggleExpanded() {
         isExpanded.toggle()
         vm.setExtraContentHeight(isExpanded ? expandShortfall() : 0)
+    }
+
+    /// Space does what the expand button does, so only while that button is
+    /// showing, and never while a field is being typed into.
+    @MainActor
+    private func handleSpace(_ key: NSEvent) -> Bool {
+        guard key.charactersIgnoringModifiers == " ",
+              key.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+              key.window is BoringNotchSkyLightWindow,
+              !(key.window?.firstResponder is NSText),
+              vm.notchState == .open,
+              vm.coordinator.currentView == .clipboard,
+              !clipboard.items.isEmpty else { return false }
+        // Holding it down mustn't flap the size.
+        if !key.isARepeat { toggleExpanded() }
+        return true
     }
 
     /// Only the shortfall needs to come from the window — whatever already
