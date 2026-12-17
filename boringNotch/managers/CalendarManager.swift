@@ -32,7 +32,7 @@ class CalendarManager: ObservableObject {
     private var selectedCalendars: [CalendarModel] = []
     /// The calendars whose events are shown.
     var shownCalendars: [CalendarModel] { selectedCalendars }
-    private let calendarService = CalendarService()
+    private let calendarService: any CalendarServiceProviding
 
     private var eventStoreChangedObserver: NSObjectProtocol?
 
@@ -120,7 +120,9 @@ class CalendarManager: ObservableObject {
         return times.contains(move.oldStart) && !times.contains(move.newStart)
     }
 
-    private init() {
+    /// The app uses `shared`; tests pass a stand-in so they never touch real calendars.
+    init(calendarService: any CalendarServiceProviding = CalendarService()) {
+        self.calendarService = calendarService
         self.currentWeekStartDate = CalendarManager.startOfDay(Date())
         setupEventStoreChangedObserver()
         // Deletes still waiting on the undo window happen before Chora quits
