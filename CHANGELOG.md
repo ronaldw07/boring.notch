@@ -11,6 +11,14 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.9 — 2026-12-17
+
+### Added
+
+- **Space bar expands the clipboard.** With the Clipboard tab open, press space with your pointer over the notch to see 10 items at once, and again to shrink it, the same as in the calendar.
+
+---
+
 ## 0.11.8 — 2026-12-11
 
 ### Added
