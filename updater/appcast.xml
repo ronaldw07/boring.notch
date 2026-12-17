@@ -4,29 +4,22 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.11.8</title>
-            <pubDate>Fri, 11 Dec 2026 19:53:10 -0800</pubDate>
+            <title>0.11.9</title>
+            <pubDate>Thu, 17 Dec 2026 09:56:38 +0900</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1523</sparkle:version>
-            <sparkle:shortVersionString>0.11.8</sparkle:shortVersionString>
+            <sparkle:version>1526</sparkle:version>
+            <sparkle:shortVersionString>0.11.9</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <description><![CDATA[<h3>Added</h3>
 <ul>
-<li><strong>Clipboard history has an off switch.</strong> Settings › General › Save clipboard history. When it&#x27;s off, Chora doesn&#x27;t save anything you copy. Items already saved stay until you delete them.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li><strong>Invite links are safer.</strong> Links in an event&#x27;s notes only open web pages, email and phone numbers, so an invite from anyone can&#x27;t open a file or another app on your Mac. The Join button only opens secure (https) links.</li>
-<li><strong>Updates are checked more strictly.</strong> Chora now refuses an update list that isn&#x27;t signed, as well as any download that isn&#x27;t, so only real Chora updates can install.</li>
-<li><strong>Weather uses a rougher location.</strong> The weather service gets your location to about a kilometer instead of about a hundred meters.</li>
-<li><strong>Files dropped on the shelf get safe names.</strong> A name with slashes or other odd characters can&#x27;t land outside the shelf&#x27;s folder.</li>
+<li><strong>Space bar expands the clipboard.</strong> With the Clipboard tab open, press space with your pointer over the notch to see 10 items at once, and again to shrink it, the same as in the calendar.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.8/Chora.dmg" length="10496505" type="application/octet-stream" sparkle:edSignature="vdt/WKvhuX5iADN3YYZHiHxWVseQKpNgon5+aiE/wA0uYApNMu6GM56tRa6JtzAW0+ROsfAy59Pi8DV5DshuBw=="></enclosure>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.9/Chora.dmg" length="10497517" type="application/octet-stream" sparkle:edSignature="hyj/QlB9EfCUV96kfOEjFQzqAHkBmB+aCbonRGOFo8B88HUAF29PPonyWQ+QP8l6uzDc+QuQqBWnuTr0rLsKBQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: KxSU3D8MZt+1889lZvPeRfL1UhON5j7Wa0u+FDkoRluRKyv/W5m2YluhDSvX/kw4NV8oAHbMOFZYfBaJb03yDw==
-length: 2290
+edSignature: E2IATLSBjvaYgGTCXcmSrT/gXishqqlxztwE2NigcNKWu4qMMcPqQI6iLG8k7Z3ouhFIwqiJrVXtL6By2IsPBA==
+length: 1485
 -->
