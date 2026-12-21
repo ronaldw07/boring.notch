@@ -11,6 +11,17 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.10 — 2026-12-21
+
+### Added
+
+- **Tabs show their shortcut.** Rest the pointer on a tab at the top of the notch to see its name and the number key that opens it, like "Calendar (press 5)".
+
+### Fixed
+
+- **Undo works with an event open.** If you open an event or task right after a change, the Undo message now sits above it at the bottom left, so one click undoes the change. Before, the first click only closed the event.
+- **"Not playing" instead of "Unknown".** With Spotify or Apple Music open and no song loaded, the player says Not playing instead of Unknown or a made-up placeholder song, and Chora no longer looks up lyrics while nothing is playing.
+
 ## 0.11.9 — 2026-12-17
 
 ### Added
