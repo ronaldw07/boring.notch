@@ -340,10 +340,9 @@ struct CalendarTabView: View {
                 // sight. The vertical day runs almost to that edge, so
                 // there it sits inside the timeline's corner instead.
                 .overlay(alignment: .bottomTrailing) {
-                    undoToast
-                        .alignmentGuide(.bottom) { isTall ? $0[.bottom] + 12 : $0[.top] - 4 }
-                        .padding(.trailing, 10)
+                    if !isDetailsOpen { undoToast.undoToastPlacement(isInside: isTall, edge: .trailing) }
                 }
+                .anchorPreference(key: UndoToastArea.self, value: .bounds) { $0 }
         }
         .padding(.horizontal, 14)
         .padding(.top, 4)
@@ -365,6 +364,14 @@ struct CalendarTabView: View {
         }
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: calendarManager.undoMessage)
         .overlay { detailsOverlay }
+        // Above the open card's dimming, so Undo takes one click. On the
+        // left there, clear of the card's Delete and Save buttons.
+        .overlayPreferenceValue(UndoToastArea.self) { area in
+            if isDetailsOpen {
+                UndoToastLayer(area: area, isInside: isTall) { undoToast }
+                    .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: calendarManager.undoMessage)
+            }
+        }
         .overlay { quickAddOverlay }
         .overlay { newEventOverlay }
         .overlay { moveScopeOverlay }
@@ -1335,50 +1342,16 @@ struct CalendarTabView: View {
         }
     }
 
-    /// Says what the last change saved, with Undo beside it, like Google
-    /// Calendar's. Undo takes changes back one at a time, newest first; the
-    /// x keeps everything as it is.
     @ViewBuilder
     private var undoToast: some View {
         if let message = calendarManager.undoMessage {
-            HStack(spacing: 10) {
-                Text(message)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Button {
-                    undoLastChange()
-                } label: {
-                    Text("Undo")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.effectiveAccent)
-                }
-                .buttonStyle(.plain)
-                Button {
-                    calendarManager.closeUndoWindow()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.gray)
-                        .frame(width: 14, height: 14)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
-                .help("Dismiss")
-            }
-            .padding(.leading, 10)
-            .padding(.trailing, 6)
-            .frame(height: 22)
-            .background(
-                Capsule()
-                    .fill(Color(white: 0.14))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.08), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.5), radius: 6, y: 2)
-            )
-            .transition(.opacity.combined(with: .offset(y: 4)))
+            UndoToast(message: message, onUndo: undoLastChange, onDismiss: { calendarManager.closeUndoWindow() })
+                .transition(.opacity.combined(with: .offset(y: 4)))
         }
     }
+
+    /// An event's or task's card is up, over the dimmed calendar.
+    private var isDetailsOpen: Bool { selectedEvent != nil || editingTask != nil }
 
     /// Shows the layout it switches to: stacked rows for the day running
     /// down, side-by-side columns for the strip running across.

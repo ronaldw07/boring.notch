@@ -113,6 +113,7 @@
 		AA07CalendarTabBLD0000 /* CalendarTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA07CalendarTabFILE000 /* CalendarTabView.swift */; };
 		AA11EventCardBLD000000 /* EventDetailsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11EventCardFILE00000 /* EventDetailsCard.swift */; };
 		AA11MonthViewBLD00000 /* CalendarMonthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11MonthViewFILE0000 /* CalendarMonthView.swift */; };
+		C40A0D1700000000000000B0 /* UndoToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40A0D1700000000000000B1 /* UndoToast.swift */; };
 		AA11WeatherCardBLD000 /* WeatherCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11WeatherCardFILE00 /* WeatherCard.swift */; };
 		AA11SearchCardBLD0000 /* SearchCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11SearchCardFILE000 /* SearchCard.swift */; };
 		AA11MoveScopeBLD000000 /* MoveScopeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11MoveScopeFILE00000 /* MoveScopeCard.swift */; };
@@ -315,6 +316,7 @@
 		AA07CalendarTabFILE000 /* CalendarTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTabView.swift; sourceTree = "<group>"; };
 		AA11EventCardFILE00000 /* EventDetailsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDetailsCard.swift; sourceTree = "<group>"; };
 		AA11MonthViewFILE0000 /* CalendarMonthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarMonthView.swift; sourceTree = "<group>"; };
+		C40A0D1700000000000000B1 /* UndoToast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoToast.swift; sourceTree = "<group>"; };
 		AA11WeatherCardFILE00 /* WeatherCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherCard.swift; sourceTree = "<group>"; };
 		AA11SearchCardFILE000 /* SearchCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchCard.swift; sourceTree = "<group>"; };
 		AA11MoveScopeFILE00000 /* MoveScopeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveScopeCard.swift; sourceTree = "<group>"; };
@@ -643,6 +645,7 @@
 				AA07CalendarTabFILE000 /* CalendarTabView.swift */,
 				AA11EventCardFILE00000 /* EventDetailsCard.swift */,
 				AA11MonthViewFILE0000 /* CalendarMonthView.swift */,
+				C40A0D1700000000000000B1 /* UndoToast.swift */,
 				AA11WeatherCardFILE00 /* WeatherCard.swift */,
 				AA11SearchCardFILE000 /* SearchCard.swift */,
 				AA11MoveScopeFILE00000 /* MoveScopeCard.swift */,
@@ -1036,6 +1039,7 @@
 				AA07CalendarTabBLD0000 /* CalendarTabView.swift in Sources */,
 				AA11EventCardBLD000000 /* EventDetailsCard.swift in Sources */,
 				AA11MonthViewBLD00000 /* CalendarMonthView.swift in Sources */,
+				C40A0D1700000000000000B0 /* UndoToast.swift in Sources */,
 				AA11WeatherCardBLD000 /* WeatherCard.swift in Sources */,
 				AA11SearchCardBLD0000 /* SearchCard.swift in Sources */,
 				AA11MoveScopeBLD000000 /* MoveScopeCard.swift in Sources */,

@@ -81,4 +81,30 @@ final class RenderTests: XCTestCase {
             onEdit: { _, _, _ in true }, onDuplicate: { true }
         ).padding(12))
     }
+
+    /// Undo has to stay clickable over an open card, clear of its buttons.
+    /// The gray block stands in for the calendar's strip.
+    func testUndoOverDetails() throws {
+        let event = makeEvent(title: "Design review", start: Self.local(17, 9), location: "Room 204")
+        let strip = Color(white: 0.2).frame(height: 96)
+            .anchorPreference(key: UndoToastArea.self, value: .bounds) { $0 }
+        try draw("undo-over-details", size: CGSize(width: 640, height: 156), VStack(spacing: 6) {
+            Color.clear.frame(height: 22)
+            strip
+        }
+        .padding(.horizontal, 14)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .overlay {
+            ZStack {
+                Color.black.opacity(0.55)
+                EventDetailsCard(event: event, calendars: [makeCalendar()], onClose: {}, onOpen: {},
+                                 onDelete: { _ in true }, onEdit: { _, _, _ in true }, onDuplicate: { true })
+            }
+        }
+        .overlayPreferenceValue(UndoToastArea.self) { area in
+            UndoToastLayer(area: area, isInside: false) {
+                UndoToast(message: "Moved Design review", onUndo: {}, onDismiss: {})
+            }
+        })
+    }
 }
