@@ -39,7 +39,7 @@ class MusicManager: ObservableObject {
     private var lastSpotifyState: PlaybackState?
 
     // Published properties for UI
-    @Published var songTitle: String = "Not playing"
+    @Published var songTitle: String = PlaybackState.idleTitle
     @Published var artistName: String = ""
     @Published var albumArt: NSImage = defaultImage
     @Published var isPlaying = false
@@ -67,7 +67,7 @@ class MusicManager: ObservableObject {
     private var artworkData: Data? = nil
 
     // Store last values at the time artwork was changed
-    private var lastArtworkTitle: String = "Not playing"
+    private var lastArtworkTitle: String = PlaybackState.idleTitle
     private var lastArtworkArtist: String = ""
     private var lastArtworkAlbum: String = ""
     private var lastArtworkBundleIdentifier: String? = nil
@@ -551,7 +551,7 @@ class MusicManager: ObservableObject {
 
     // MARK: - Lyrics
     private func fetchLyricsIfAvailable(bundleIdentifier: String?, title: String, artist: String, duration: Double) {
-        guard Defaults[.enableLyrics], !title.isEmpty else {
+        guard Defaults[.enableLyrics], !title.isEmpty, !PlaybackState.isIdle(title: title, artist: artist) else {
             DispatchQueue.main.async {
                 self.isFetchingLyrics = false
                 self.currentLyrics = ""

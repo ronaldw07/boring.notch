@@ -14,9 +14,17 @@ enum RepeatMode: Int, Codable {
 }
 
 struct PlaybackState {
+    /// Shown in place of a song while no music app has one loaded.
+    static let idleTitle = "Not playing"
+
+    /// The placeholder rather than a real track, so there's nothing to look up.
+    static func isIdle(title: String, artist: String) -> Bool {
+        title == idleTitle && artist.isEmpty
+    }
+
     var bundleIdentifier: String
     var isPlaying: Bool = false
-    var title: String = "Not playing"
+    var title: String = PlaybackState.idleTitle
     var artist: String = ""
     var album: String = ""
     var currentTime: Double = 0

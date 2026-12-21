@@ -146,8 +146,8 @@ class SpotifyController: MediaControllerProtocol {
         
         let isPlaying = descriptor.atIndex(1)?.booleanValue ?? false
         let currentTrack = descriptor.atIndex(2)?.stringValue ?? "Unknown"
-        let currentTrackArtist = descriptor.atIndex(3)?.stringValue ?? "Unknown"
-        let currentTrackAlbum = descriptor.atIndex(4)?.stringValue ?? "Unknown"
+        let currentTrackArtist = descriptor.atIndex(3)?.stringValue ?? ""
+        let currentTrackAlbum = descriptor.atIndex(4)?.stringValue ?? ""
         // The midpoint timestamp above accounts for the script's own
         // round-trip, but the readout still ran measurably ahead of actual
         // Spotify audio (~0.2s) beyond that — a further correction on top.
@@ -248,7 +248,7 @@ class SpotifyController: MediaControllerProtocol {
                 set artworkURL to artwork url of current track
                 return {playerState, currentTrackName, currentTrackArtist, currentTrackAlbum, trackPosition, trackDuration, shuffleState, repeatState, currentVolume, artworkURL}
             on error
-                return {false, "Not playing", "", "", 0, 0, false, false, 50, ""}
+                return {false, "\(PlaybackState.idleTitle)", "", "", 0, 0, false, false, 50, ""}
             end try
         end tell
         """
