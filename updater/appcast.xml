@@ -4,22 +4,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.11.9</title>
-            <pubDate>Thu, 17 Dec 2026 09:56:38 +0900</pubDate>
+            <title>0.11.10</title>
+            <pubDate>Mon, 21 Dec 2026 15:46:00 +0800</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1526</sparkle:version>
-            <sparkle:shortVersionString>0.11.9</sparkle:shortVersionString>
+            <sparkle:version>1535</sparkle:version>
+            <sparkle:shortVersionString>0.11.10</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <description><![CDATA[<h3>Added</h3>
 <ul>
-<li><strong>Space bar expands the clipboard.</strong> With the Clipboard tab open, press space with your pointer over the notch to see 10 items at once, and again to shrink it, the same as in the calendar.</li>
+<li><strong>Tabs show their shortcut.</strong> Rest the pointer on a tab at the top of the notch to see its name and the number key that opens it, like &quot;Calendar (press 5)&quot;.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Undo works with an event open.</strong> If you open an event or task right after a change, the Undo message now sits above it at the bottom left, so one click undoes the change. Before, the first click only closed the event.</li>
+<li><strong>&quot;Not playing&quot; instead of &quot;Unknown&quot;.</strong> With Spotify or Apple Music open and no song loaded, the player says Not playing instead of Unknown or a made-up placeholder song, and Chora no longer looks up lyrics while nothing is playing.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.9/Chora.dmg" length="10497517" type="application/octet-stream" sparkle:edSignature="hyj/QlB9EfCUV96kfOEjFQzqAHkBmB+aCbonRGOFo8B88HUAF29PPonyWQ+QP8l6uzDc+QuQqBWnuTr0rLsKBQ=="></enclosure>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.10/Chora.dmg" length="10504843" type="application/octet-stream" sparkle:edSignature="S8ZR74ttvLkzHz3cWGLDXbsHP0fbqEiUXqTHHnch9dSIaRj052tuqyum65jEN/n/f4gCZnLITfszAV808mvJBA=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: E2IATLSBjvaYgGTCXcmSrT/gXishqqlxztwE2NigcNKWu4qMMcPqQI6iLG8k7Z3ouhFIwqiJrVXtL6By2IsPBA==
-length: 1485
+edSignature: LnAmQ7morg2P6HO9u4Bl0VGFlMka/4FpZyRhZnFQ6B/j2KKHwuzrMWXvgVFbMENE1J2Oc4PKkWXgslmNNkuTAA==
+length: 2009
 -->
