@@ -189,7 +189,7 @@ class AppleMusicController: MediaControllerProtocol {
                 set favoriteState to favorited of current track
                 return {playerState, currentTrackName, currentTrackArtist, currentTrackAlbum, trackPosition, trackDuration, shuffleState, repeatValue, currentVolume, artData, favoriteState}
             on error
-                return {false, "Not Playing", "Unknown", "Unknown", 0, 0, false, 0, 50, "", false}
+                return {false, "Not playing", "", "", 0, 0, false, 0, 50, "", false}
             end try
         end tell
         """

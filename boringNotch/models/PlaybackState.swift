@@ -16,9 +16,9 @@ enum RepeatMode: Int, Codable {
 struct PlaybackState {
     var bundleIdentifier: String
     var isPlaying: Bool = false
-    var title: String = "I'm Handsome"
-    var artist: String = "Me"
-    var album: String = "Self Love"
+    var title: String = "Not playing"
+    var artist: String = ""
+    var album: String = ""
     var currentTime: Double = 0
     /// Whether `currentTime` came from the source app/device itself, versus
     /// being carried forward or guessed by a controller between real reports.
