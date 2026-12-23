@@ -11,6 +11,17 @@ Newest first. Times are local (PDT).
 
 ---
 
+## 0.11.11 — 2026-12-24
+
+### Changed
+
+- **Lighter in the background.** With the notch closed, Chora checks Spotify every 10 seconds instead of twice a second, so it uses much less of your processor. It still checks right away when you play, pause, change songs or open the music page.
+
+### Fixed
+
+- **The calendar opens and closes smoothly.** Opening or closing the notch on the Calendar tab no longer lags, most noticeably in Week view.
+- **Google events stay put.** Closing the notch while your Google events are loading no longer makes some of them disappear for a moment, and live updates keep going after a quick close and reopen.
+
 ## 0.11.10 — 2026-12-21
 
 ### Added
