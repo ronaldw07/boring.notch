@@ -40,28 +40,53 @@ class SpotifyController: MediaControllerProtocol {
     /// How often Spotify's own position is re-read. Notifications only fire
     /// on play, pause and track changes, so between them nothing corrects a
     /// seek made in Spotify itself, or any drift against our own clock.
-    private static let pollInterval: Duration = .milliseconds(500)
+    /// Each read is a round of Apple events that costs both apps time, so
+    /// it's only this often while someone can see the position.
+    static let watchedInterval: Duration = .milliseconds(500)
+    static let unwatchedInterval: Duration = .seconds(10)
+    /// After Spotify reports a change, reads stay frequent this long: the
+    /// first one can be skipped, or come back with the song before.
+    static let settleTime: TimeInterval = 3
+
+    static func pollInterval(isWatched: Bool, lastChange: Date, now: Date = .now) -> Duration {
+        isWatched || now.timeIntervalSince(lastChange) < settleTime ? watchedInterval : unwatchedInterval
+    }
 
     private var pollTask: Task<Void, Never>?
+    @MainActor private var isWatched = false
+    @MainActor private var lastChange: Date = .distantPast
 
     init() {
         setupPlaybackStateChangeObserver()
-        Task {
-            if isActive() {
-                await updatePlaybackInfo()
-            }
-        }
-        startPolling()
+        Task { @MainActor [weak self] in self?.restartPolling() }
     }
 
-    private func startPolling() {
-        pollTask = Task { [weak self] in
+    /// Whether the music page is on screen. Turning it on reads right away.
+    @MainActor
+    func setWatched(_ watched: Bool) {
+        guard watched != isWatched else { return }
+        isWatched = watched
+        if watched { restartPolling() }
+    }
+
+    /// Reads now, then keeps reading at whichever pace fits.
+    @MainActor
+    private func restartPolling() {
+        pollTask?.cancel()
+        pollTask = Task.detached { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.pollInterval)
-                guard let self, self.isActive() else { continue }
-                await self.updatePlaybackInfo()
+                guard let self else { return }
+                if self.isActive() { await self.updatePlaybackInfo() }
+                let wait = await Self.pollInterval(isWatched: self.isWatched, lastChange: self.lastChange)
+                try? await Task.sleep(for: wait)
             }
         }
+    }
+
+    @MainActor
+    private func playbackChanged() {
+        lastChange = .now
+        restartPolling()
     }
     
     private func setupPlaybackStateChangeObserver() {
@@ -71,7 +96,7 @@ class SpotifyController: MediaControllerProtocol {
             )
             
             for await _ in notifications {
-                await self?.updatePlaybackInfo()
+                await self?.playbackChanged()
             }
         }
     }

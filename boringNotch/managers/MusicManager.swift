@@ -37,6 +37,8 @@ class MusicManager: ObservableObject {
     private var spotifyCompanion: SpotifyController?
     private var lastNowPlayingState: PlaybackState?
     private var lastSpotifyState: PlaybackState?
+    /// Music pages on screen, one per display.
+    @MainActor private var watchers = 0
 
     // Published properties for UI
     @Published var songTitle: String = PlaybackState.idleTitle
@@ -224,6 +226,25 @@ class MusicManager: ObservableObject {
         return newController
     }
 
+    /// Each visible music page holds one; Spotify's position is only read
+    /// often while something shows it.
+    @MainActor
+    func beginWatching() {
+        watchers += 1
+        tellSpotifyIfWatched()
+    }
+
+    @MainActor
+    func endWatching() {
+        watchers = max(0, watchers - 1)
+        tellSpotifyIfWatched()
+    }
+
+    @MainActor
+    private func tellSpotifyIfWatched() {
+        (spotifyCompanion ?? activeController as? SpotifyController)?.setWatched(watchers > 0)
+    }
+
     private func observe(_ controller: any MediaControllerProtocol) {
         controller.playbackStatePublisher
             .receive(on: DispatchQueue.main)
@@ -299,7 +320,8 @@ class MusicManager: ObservableObject {
 
         // Set new active controller
         activeController = controller
-        
+        Task { @MainActor in self.tellSpotifyIfWatched() }
+
         self.canFavoriteTrack = controller.supportsFavorite
 
         // Get current state from active controller
