@@ -251,20 +251,26 @@ enum GoogleCalendarFormat {
         "\(uid)|\(Int(start.timeIntervalSince1970))"
     }
 
+    /// Made once: creating one costs more than reading a date with it, and
+    /// a month of events has hundreds. Never changed, so safe on any thread.
+    private static let wholeSeconds = ISO8601DateFormatter()
+    private static let fractionalSeconds: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
     /// The start of an event as Google lists it: a time, or a date for an
     /// all-day event, which starts at local midnight.
     static func start(of item: [String: Any], calendar: Calendar = .current) -> Date? {
         guard let start = item["start"] as? [String: Any] else { return nil }
         if let dateTime = start["dateTime"] as? String {
-            return ISO8601DateFormatter().date(from: dateTime)
+            return wholeSeconds.date(from: dateTime)
         }
         if let date = start["date"] as? String {
-            let formatter = DateFormatter()
-            formatter.calendar = calendar
-            formatter.timeZone = calendar.timeZone
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-            return formatter.date(from: date)
+            let parts = date.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3 else { return nil }
+            return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         }
         return nil
     }
@@ -300,17 +306,32 @@ struct GoogleEventSnapshot: Equatable {
     let updated: Date?
 }
 
+/// One page of a calendar's events, as a live read uses it.
+struct GoogleEventPage: Sendable {
+    var events: [GoogleEventSnapshot] = []
+    /// Colors set on events, by `GoogleCalendarFormat.key(uid:start:)`.
+    var colors: [String: GoogleEventColor] = [:]
+    var nextPageToken: String?
+}
+
+extension GoogleEventPage {
+    /// Reads Google's reply. Slow for a full month: not for the main thread.
+    init(_ reply: Data, calendar: Calendar = .current) {
+        let json = (try? JSONSerialization.jsonObject(with: reply) as? [String: Any]) ?? [:]
+        let items = json["items"] as? [[String: Any]] ?? []
+        events = items.compactMap { GoogleCalendarFormat.snapshot(of: $0, calendar: calendar) }
+        colors = GoogleCalendarFormat.colors(in: items, calendar: calendar)
+        nextPageToken = json["nextPageToken"] as? String
+    }
+}
+
 extension GoogleCalendarFormat {
     /// The fields a live read asks for.
     static let snapshotFields = "items(id,iCalUID,status,summary,location,start,end,originalStartTime,updated,colorId),nextPageToken"
 
     /// A time as Google writes it, with or without fractions of a second.
     static func parseTimestamp(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
+        fractionalSeconds.date(from: text) ?? wholeSeconds.date(from: text)
     }
 
     /// Nil for cancelled occurrences and anything missing a time.

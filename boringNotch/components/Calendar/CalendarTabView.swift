@@ -227,6 +227,7 @@ struct CalendarTabView: View {
     /// Where the pointer is, for ⌘V. A plain box so moving the pointer
     /// doesn't redraw the tab.
     @State private var pointer = PointerSpot()
+    @State private var shownCache = ShownEventsCache()
     @State private var newRange: NewRange?
     @State private var isHoveringHandle = false
     @State private var activeDrag: ActiveDrag?
@@ -520,38 +521,26 @@ struct CalendarTabView: View {
         columnDays.firstIndex { Calendar.current.isDateInToday($0) }
     }
 
-    /// The shown events, in the colors set on Google where there are any.
-    /// The shown events, with Google's newer copies where Google is
-    /// connected, in Google's calendar colors and any color set on an event.
-    private var events: [EventModel] {
-        let colors = googleCalendar.colors
-        let calendarColors = googleCalendar.calendarColors
-        let fromMac = EventListView.filteredEvents(events: calendarManager.events)
-        let calendars = Dictionary(calendarManager.shownCalendars.map { ($0.id, $0) }) { first, _ in first }
-        let shown = googleCalendar.remoteEvents.isEmpty
-            ? fromMac
-            : GoogleCalendarFormat.merged(fromMac, with: googleCalendar.remoteEvents, calendars: calendars,
-                                          readRange: googleCalendar.remoteRange)
-        let colored = shown.map { event in
-            if let uid = event.externalID,
-               let color = colors[GoogleCalendarFormat.key(uid: uid, start: event.start)] {
-                return event.recolored(color.color)
-            }
-            if let color = calendarColors[event.calendar.id] { return event.recolored(color) }
-            return event
-        }
-        let shownNow = GoogleCalendarFormat.without(googleCalendar.hiddenEvents, in: colored)
-        // After coloring: Google's colors are keyed by the time it still has.
-        let held = GoogleCalendarFormat.holding(heldMoves, in: shownNow)
-        // A timed task's calendar copy shows as the task itself (taskBlocks).
-        // By id and start: a repeating copy's occurrences share one id.
-        let copies = Set(taskCopies.values.map { GoogleCalendarFormat.key(uid: $0.id, start: $0.start) })
-        let withoutCopies = copies.isEmpty ? held : held.filter {
-            !copies.contains(GoogleCalendarFormat.key(uid: $0.id, start: $0.start))
-        }
-        // A month is loaded around the day; only the days on screen show.
-        return CalendarGrid.events(during: CalendarGrid.days(for: span, around: day, fewDays: fewDays), from: withoutCopies)
+    /// The shown events and the tasks' copies among them; see ShownEvents.
+    private var shown: ShownEvents {
+        shownCache.shown(for: .init(
+            macEvents: calendarManager.events,
+            hidesCompletedReminders: Defaults[.hideCompletedReminders],
+            hidesAllDayEvents: Defaults[.hideAllDayEvents],
+            calendars: calendarManager.shownCalendars,
+            remoteEvents: googleCalendar.remoteEvents,
+            remoteRange: googleCalendar.remoteRange,
+            colors: googleCalendar.colors,
+            calendarColors: googleCalendar.calendarColors,
+            hiddenEvents: googleCalendar.hiddenEvents,
+            heldMoves: heldMoves,
+            tasks: googleTasks.tasks,
+            days: CalendarGrid.days(for: span, around: day, fewDays: fewDays),
+            minute: ShownEvents.minute(of: .now)
+        ))
     }
+
+    private var events: [EventModel] { shown.events }
 
     /// Reads Google for the month around the days now showing, so a switch
     /// or a step finds Google's events there already. In the background:
@@ -592,25 +581,7 @@ struct CalendarTabView: View {
         return googleTasks.tasks(on: columnDay).filter { $0.minutes == nil && copies[$0.id] == nil }
     }
 
-    /// The copies Google puts in the Mac's calendar of tasks given a time in
-    /// Google Calendar, by task id. Google Calendar shows such a task once,
-    /// at its time, with a circle to check it off; so does Chora.
-    private var taskCopies: [String: EventModel] {
-        let tasks = googleTasks.tasks
-        guard !tasks.isEmpty else { return [:] }
-        let byLink = Dictionary(tasks.compactMap { task in
-            GoogleCalendarFormat.taskLinkID(in: task.link?.absoluteString).map { ($0, task) }
-        }) { first, _ in first }
-        var copies: [String: EventModel] = [:]
-        for event in calendarManager.events {
-            guard let linkID = GoogleCalendarFormat.taskLinkID(in: event.notes) else { continue }
-            let sameDay = { (task: GoogleTask) in Calendar.current.isDate(task.due, inSameDayAs: event.start) }
-            let task = byLink[linkID].flatMap { sameDay($0) ? $0 : nil }
-                ?? tasks.first { $0.title == event.title && sameDay($0) }
-            if let task, copies[task.id] == nil { copies[task.id] = event }
-        }
-        return copies
-    }
+    private var taskCopies: [String: EventModel] { shown.taskCopies }
 
     private static let taskBlockPrefix = "gtask:"
     private static let tasksCalendar = CalendarModel(

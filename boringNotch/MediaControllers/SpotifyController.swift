@@ -112,7 +112,9 @@ class SpotifyController: MediaControllerProtocol {
     }
     
     func isActive() -> Bool {
-        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == playbackState.bundleIdentifier }
+        // Asked twice a second: going through every running app instead takes
+        // long enough to drop a frame of the notch's animation.
+        !NSRunningApplication.runningApplications(withBundleIdentifier: playbackState.bundleIdentifier).isEmpty
     }
     
     /// True while a read is in flight. Polling and Spotify's own change

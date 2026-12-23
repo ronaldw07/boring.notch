@@ -275,15 +275,19 @@ struct EventListView: View {
     @Default(.showFullEventTitles) private var showFullEventTitles
 
 
-    static func filteredEvents(events: [EventModel]) -> [EventModel] {
+    static func filteredEvents(
+        events: [EventModel],
+        hidesCompletedReminders: Bool = Defaults[.hideCompletedReminders],
+        hidesAllDayEvents: Bool = Defaults[.hideAllDayEvents]
+    ) -> [EventModel] {
         events.filter { event in
             if event.type.isReminder {
                 if case .reminder(let completed) = event.type {
-                    return !completed || !Defaults[.hideCompletedReminders]
+                    return !completed || !hidesCompletedReminders
                 }
             }
             // Filter out all-day events if setting is enabled
-            if event.isAllDay && Defaults[.hideAllDayEvents] {
+            if event.isAllDay && hidesAllDayEvents {
                 return false
             }
             return true

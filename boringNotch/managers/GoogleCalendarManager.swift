@@ -34,6 +34,8 @@ final class GoogleCalendarManager: ObservableObject {
     /// before the change is out of date and dropped.
     private var localChanges = 0
     private var liveTask: Task<Void, Never>?
+    /// How many calendars on screen want live reads.
+    private var liveReadHolders = 0
     private static let liveInterval: Duration = .seconds(3)
     /// The calendar list (names, colors) changes rarely; re-read it this often.
     private static let calendarListMaxAge: TimeInterval = 60
@@ -467,9 +469,9 @@ final class GoogleCalendarManager: ObservableObject {
             guard let entry = try? await calendars().first(where: { $0.names.contains(model.title) }) else { continue }
             if let color = entry.color { foundCalendarColors[model.id] = color }
             do {
-                let items = try await allEvents(in: entry.id, from: start, to: end)
-                found.merge(GoogleCalendarFormat.colors(in: items)) { $1 }
-                foundEvents[model.id] = items.compactMap { GoogleCalendarFormat.snapshot(of: $0) }
+                let read = try await allEvents(in: entry.id, from: start, to: end)
+                found.merge(read.colors) { $1 }
+                foundEvents[model.id] = read.events
             } catch {
                 Self.log.notice("couldn't load events: \(String(describing: error), privacy: .public)")
             }
@@ -485,9 +487,11 @@ final class GoogleCalendarManager: ObservableObject {
         if readRange != remoteRange { remoteRange = readRange }
     }
 
-    /// Every event between two moments, page by page.
-    private func allEvents(in calendarID: String, from start: Date, to end: Date) async throws -> [[String: Any]] {
-        var items: [[String: Any]] = []
+    /// Every event between two moments, page by page. The replies are read
+    /// off the main thread: this runs while the notch opens, and a month of
+    /// events takes long enough to hold up its animation.
+    private func allEvents(in calendarID: String, from start: Date, to end: Date) async throws -> GoogleEventPage {
+        var all = GoogleEventPage()
         var pageToken: String?
         repeat {
             var query = URLComponents()
@@ -498,16 +502,20 @@ final class GoogleCalendarManager: ObservableObject {
                 .init(name: "maxResults", value: "2500"),
                 .init(name: "fields", value: GoogleCalendarFormat.snapshotFields),
             ] + (pageToken.map { [.init(name: "pageToken", value: $0)] } ?? [])
-            let reply = try await request("GET", "/calendars/\(Self.escaped(calendarID))/events?\(query.percentEncodedQuery ?? "")")
-            items += reply["items"] as? [[String: Any]] ?? []
-            pageToken = reply["nextPageToken"] as? String
+            let reply = try await data("GET", "/calendars/\(Self.escaped(calendarID))/events?\(query.percentEncodedQuery ?? "")")
+            let page = await Task.detached(priority: .userInitiated) { GoogleEventPage(reply) }.value
+            all.events += page.events
+            all.colors.merge(page.colors) { $1 }
+            pageToken = page.nextPageToken
         } while pageToken != nil
-        return items
+        return all
     }
 
     /// Re-reads the days last shown every few seconds, while the calendar
-    /// is open.
+    /// is open. Counted, as the Mac's refresh is: on a quick close and reopen
+    /// the new calendar starts before the old one stops.
     func startLiveReads() {
+        liveReadHolders += 1
         guard liveTask == nil else { return }
         liveTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -519,6 +527,8 @@ final class GoogleCalendarManager: ObservableObject {
     }
 
     func stopLiveReads() {
+        liveReadHolders = max(0, liveReadHolders - 1)
+        guard liveReadHolders == 0 else { return }
         liveTask?.cancel()
         liveTask = nil
     }
@@ -530,6 +540,12 @@ final class GoogleCalendarManager: ObservableObject {
     }
 
     private func request(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> [String: Any] {
+        let data = try await data(method, path, body: body)
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+
+    /// Google's reply as it came, once it's known to be a success.
+    private func data(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
         guard let url = URL(string: Self.base + path) else { throw GoogleTasksError.server("Bad request.") }
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -539,9 +555,9 @@ final class GoogleCalendarManager: ObservableObject {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, response) = try await URLSession.shared.data(for: request)
-        let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200 ..< 300).contains(status) else {
+            let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
             let error = json["error"] as? [String: Any]
             let reason = (error?["errors"] as? [[String: Any]])?.first?["reason"] as? String
             // Google sends these as 403 or 429.
@@ -550,7 +566,7 @@ final class GoogleCalendarManager: ObservableObject {
             }
             throw GoogleTasksError.server(error?["message"] as? String ?? "Google Calendar request failed.")
         }
-        return json
+        return data
     }
 
     /// Google's answer to requests coming too fast; fine to try again shortly.
