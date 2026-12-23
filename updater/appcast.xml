@@ -4,27 +4,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Chora</title>
         <item>
-            <title>0.11.10</title>
-            <pubDate>Mon, 21 Dec 2026 15:46:00 +0800</pubDate>
+            <title>0.11.11</title>
+            <pubDate>Thu, 24 Dec 2026 00:36:06 +0800</pubDate>
             <link>https://github.com/ronaldw07/boring.notch/releases</link>
-            <sparkle:version>1535</sparkle:version>
-            <sparkle:shortVersionString>0.11.10</sparkle:shortVersionString>
+            <sparkle:version>1540</sparkle:version>
+            <sparkle:shortVersionString>0.11.11</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<h3>Added</h3>
+            <description><![CDATA[<h3>Changed</h3>
 <ul>
-<li><strong>Tabs show their shortcut.</strong> Rest the pointer on a tab at the top of the notch to see its name and the number key that opens it, like &quot;Calendar (press 5)&quot;.</li>
+<li><strong>Lighter in the background.</strong> With the notch closed, Chora checks Spotify every 10 seconds instead of twice a second, so it uses much less of your processor. It still checks right away when you play, pause, change songs or open the music page.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li><strong>Undo works with an event open.</strong> If you open an event or task right after a change, the Undo message now sits above it at the bottom left, so one click undoes the change. Before, the first click only closed the event.</li>
-<li><strong>&quot;Not playing&quot; instead of &quot;Unknown&quot;.</strong> With Spotify or Apple Music open and no song loaded, the player says Not playing instead of Unknown or a made-up placeholder song, and Chora no longer looks up lyrics while nothing is playing.</li>
+<li><strong>The calendar opens and closes smoothly.</strong> Opening or closing the notch on the Calendar tab no longer lags, most noticeably in Week view.</li>
+<li><strong>Google events stay put.</strong> Closing the notch while your Google events are loading no longer makes some of them disappear for a moment, and live updates keep going after a quick close and reopen.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.10/Chora.dmg" length="10504843" type="application/octet-stream" sparkle:edSignature="S8ZR74ttvLkzHz3cWGLDXbsHP0fbqEiUXqTHHnch9dSIaRj052tuqyum65jEN/n/f4gCZnLITfszAV808mvJBA=="></enclosure>
+            <enclosure url="https://github.com/ronaldw07/boring.notch/releases/download/v0.11.11/Chora.dmg" length="10524396" type="application/octet-stream" sparkle:edSignature="g1g0YVxpGmKF/mfM3zlf69pAxfS55JrEyascQ5R53mKyLjdg95uKNagjVBA2eIM/2v05bVH+/U91NM5ryF/QCw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: LnAmQ7morg2P6HO9u4Bl0VGFlMka/4FpZyRhZnFQ6B/j2KKHwuzrMWXvgVFbMENE1J2Oc4PKkWXgslmNNkuTAA==
-length: 2009
+edSignature: a6LIscjMR59In1SfltaO+eWbZmyFARlxwFtpYHcVKv7qw877l5HwSDmkXeAhK+1rinGuaeQTn/GaTqeeMBvuBg==
+length: 1951
 -->
