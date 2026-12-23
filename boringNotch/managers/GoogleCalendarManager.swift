@@ -452,7 +452,11 @@ final class GoogleCalendarManager: ObservableObject {
     func loadColors(from start: Date, to end: Date, calendars models: [CalendarModel]) async {
         liveRange = (start, end, models)
         let changesBefore = localChanges
-        guard await ensureAvailable() else {
+        let isAvailable = await ensureAvailable()
+        // The notch closed meanwhile, which stops every request: what came
+        // back is only part of the calendar, so keep what was there.
+        guard !Task.isCancelled else { return }
+        guard isAvailable else {
             if !colors.isEmpty { colors = [:] }
             if !calendarColors.isEmpty { calendarColors = [:] }
             if !remoteEvents.isEmpty { remoteEvents = [:] }
@@ -476,6 +480,7 @@ final class GoogleCalendarManager: ObservableObject {
                 Self.log.notice("couldn't load events: \(String(describing: error), privacy: .public)")
             }
         }
+        guard !Task.isCancelled else { return }
         // An event added or removed while this read was out: the next one has it.
         guard localChanges == changesBefore else { return }
         // Other days were asked for meanwhile: their own read lands.
